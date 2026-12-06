@@ -4,6 +4,7 @@
 
 - Node.js 24
 - pnpm 11
+- Go, because pre-commit builds the gitleaks hook from source
 - uv, which installs pre-commit (`uv tool install pre-commit`), so the secret scan runs before each commit
 
 ## Workflow
