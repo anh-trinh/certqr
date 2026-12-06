@@ -27,6 +27,9 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: "node_modules" },
+    exclude: {
+      path: "^(node_modules|coverage|dist|cdk[.]out|[.]logs|[.]handbook)(/|$)",
+    },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.json" },
   },

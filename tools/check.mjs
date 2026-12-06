@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { stripVTControlCharacters } from "node:util";
 
 const TAIL_LINES = 30;
 const fast = process.argv.includes("--fast");
@@ -33,7 +34,9 @@ function run(step) {
 
 let failed = false;
 for (const step of steps) {
-  const { code, output, started } = await run(step);
+  const { code, output: raw, started } = await run(step);
+  // Child tools colour output even without a TTY; strip it so logs and tails stay plain.
+  const output = stripVTControlCharacters(raw);
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   const logName = step.replace(":", "-");
   writeFileSync(`.logs/${logName}.log`, output);

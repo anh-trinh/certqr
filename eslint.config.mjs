@@ -2,11 +2,7 @@ import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import prettier from "eslint-config-prettier";
 
-const nodeGlobals = {
-  process: "readonly",
-  console: "readonly",
-  module: "writable",
-};
+const nodeGlobals = { process: "readonly", console: "readonly" };
 
 export default tseslint.config(
   {
@@ -29,6 +25,7 @@ export default tseslint.config(
       "@typescript-eslint/naming-convention": [
         "error",
         { selector: "default", format: ["camelCase"] },
+        { selector: "function", format: ["camelCase", "PascalCase"] },
         { selector: "variable", format: ["camelCase", "UPPER_CASE"] },
         { selector: "variable", modifiers: ["destructured"], format: null },
         {
@@ -42,6 +39,10 @@ export default tseslint.config(
         { selector: "import", format: null },
       ],
     },
+  },
+  {
+    files: ["**/*.cjs"],
+    languageOptions: { globals: { module: "writable" } },
   },
   prettier,
 );

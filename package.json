@@ -11,7 +11,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "depcruise": "depcruise services --config .dependency-cruiser.cjs",
+    "depcruise": "depcruise . --config .dependency-cruiser.cjs",
     "test": "vitest run --coverage",
     "test:fast": "vitest run",
     "check": "node tools/check.mjs",
