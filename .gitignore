@@ -1,1 +1,12 @@
 .handbook/
+node_modules/
+dist/
+coverage/
+cdk.out/
+.logs/
+.env
+.env.*
+!.env.example
+CLAUDE.local.md
+.claude/settings.local.json
+.serena/
