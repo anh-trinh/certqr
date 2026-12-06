@@ -1,0 +1,60 @@
+{
+  "attribution": { "commit": "Assisted-by: Claude Code", "pr": "" },
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)",
+      "Read(./secrets/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.ssh/**)",
+      "Bash(git push *)",
+      "Bash(gh pr merge *)",
+      "Bash(aws *)",
+      "Bash(cdk deploy *)",
+      "PowerShell(git push *)",
+      "PowerShell(gh pr merge *)",
+      "PowerShell(aws *)",
+      "PowerShell(cdk deploy *)"
+    ],
+    "ask": [
+      "Edit(./.github/workflows/**)",
+      "Edit(./infra/**)",
+      "Edit(./.claude/**)",
+      "Edit(./.pre-commit-config.yaml)",
+      "Bash(git reset *)",
+      "Bash(git rebase *)",
+      "PowerShell(git reset *)",
+      "PowerShell(git rebase *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/tools/claude-hooks/format-edited-file.mjs"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/tools/claude-hooks/stop-check.mjs"],
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
