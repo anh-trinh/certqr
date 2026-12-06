@@ -1,3 +1,6 @@
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { shouldFormat } from "./format-edited-file.mjs";
@@ -30,4 +33,28 @@ test.runIf(process.platform === "win32")("skips another drive", () => {
 
 test("skips a missing file path", () => {
   expect(shouldFormat(undefined, projectDir)).toBe(false);
+});
+
+test("exits 0 and reports the cause when Prettier is not installed", () => {
+  // A copy in a temporary project has no node_modules to resolve from.
+  const root = mkdtempSync(path.join(tmpdir(), "format-hook-"));
+  try {
+    const script = path.join(root, "tools", "claude-hooks", "hook.mjs");
+    mkdirSync(path.dirname(script), { recursive: true });
+    copyFileSync(
+      path.join(import.meta.dirname, "format-edited-file.mjs"),
+      script,
+    );
+    const input = { tool_input: { file_path: path.join(root, "a.ts") } };
+
+    const run = spawnSync(process.execPath, [script], {
+      input: JSON.stringify(input),
+      encoding: "utf8",
+    });
+
+    expect(run.status).toBe(0);
+    expect(run.stderr).toContain("prettier");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
