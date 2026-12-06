@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - services/*
+  - infra
+  - packages/*
+minimumReleaseAge: 1440
+allowBuilds: {}

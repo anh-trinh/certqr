@@ -1,0 +1,8 @@
+node_modules
+coverage
+dist
+.logs
+.handbook
+.serena
+pnpm-lock.yaml
+.pre-commit-config.yaml
