@@ -1,0 +1,305 @@
+openapi: 3.2.1
+info:
+  title: CertQR API (draft)
+  version: 0.0.0-draft
+  description: >-
+    Draft contract for milestones M1 to M4; it will change. Size and count limits are
+    estimates chosen to bound the abuse cases in docs/requirements.md, not measurements.
+    A caller who is not a member of a workspace gets 404 for everything in it.
+
+servers:
+  - url: /api
+
+security:
+  - bearerJwt: []
+
+paths:
+  /workspaces:
+    get:
+      summary: List my workspaces
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: Create a workspace (at most 5 owned per user, estimate)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "201": { $ref: "#/components/responses/Created" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/members:
+    parameters: [{ $ref: "#/components/parameters/WorkspaceId" }]
+    get:
+      summary: List members
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/invites:
+    parameters: [{ $ref: "#/components/parameters/WorkspaceId" }]
+    get:
+      summary: List pending invites
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: Invite by email (owner only; at most 20 pending, estimate)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, role]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                role: { type: string, enum: [editor, issuer, viewer] }
+      responses:
+        "201": { $ref: "#/components/responses/Created" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /invites/accept:
+    post:
+      summary: Accept an invite; the verified email must match
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, maxLength: 128 }
+      responses:
+        "204": { description: Accepted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/templates:
+    parameters: [{ $ref: "#/components/parameters/WorkspaceId" }]
+    get:
+      summary: List templates and versions
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: Check and save an immutable template version (editor or owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, html]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                html:
+                  type: string
+                  maxLength: 200000
+                  description: Estimate of a generous template; bounds the oversized paste case.
+      responses:
+        "201": { $ref: "#/components/responses/Created" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/classes:
+    parameters: [{ $ref: "#/components/parameters/WorkspaceId" }]
+    get:
+      summary: List classes
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: Create a class
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "201": { $ref: "#/components/responses/Created" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/classes/{classId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ClassId"
+    delete:
+      summary: Delete a class and erase its personal data (owner only)
+      responses:
+        "202": { description: Erasure started }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/classes/{classId}/row-checks:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ClassId"
+    post:
+      summary: Check pasted rows against Scratch; stores nothing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rows]
+              properties:
+                rows: { $ref: "#/components/schemas/Rows" }
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/classes/{classId}/issue-jobs:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ClassId"
+    post:
+      summary: Issue certificates for the rows (issuer or owner)
+      description: >-
+        Retrying with the same Idempotency-Key and body returns the same job and finishes
+        any rows still pending, without creating a second certificate for a row. The same key with a different body returns 409.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [templateId, templateVersion, parentConsent, rows]
+              properties:
+                templateId: { type: string, maxLength: 64 }
+                templateVersion: { type: integer, minimum: 1 }
+                parentConsent: { type: boolean, const: true }
+                rows: { $ref: "#/components/schemas/Rows" }
+      responses:
+        "202": { $ref: "#/components/responses/Created" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/issue-jobs/{jobId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - { name: jobId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Job status and download links
+      responses:
+        "200": { $ref: "#/components/responses/Object" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/classes/{classId}/certificates:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ClassId"
+    get:
+      summary: List certificates of a class
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/certificates/{certificateId}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - {
+          name: certificateId,
+          in: path,
+          required: true,
+          schema: { type: string },
+        }
+    post:
+      summary: Revoke a certificate (issuer or owner)
+      responses:
+        "204": { description: Revoked }
+        default: { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    bearerJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    WorkspaceId:
+      { name: workspaceId, in: path, required: true, schema: { type: string } }
+    ClassId:
+      { name: classId, in: path, required: true, schema: { type: string } }
+
+  schemas:
+    Rows:
+      type: array
+      minItems: 1
+      maxItems: 50
+      description: Estimate of a large class; bounds API load and calls to Scratch.
+      items:
+        type: object
+        additionalProperties: false
+        required: [givenName, familyName, scratchUrl]
+        properties:
+          givenName: { type: string, minLength: 1, maxLength: 50 }
+          familyName:
+            type: string
+            maxLength: 50
+            description: May be empty. The public page shows only its initial.
+          scratchUrl:
+            type: string
+            maxLength: 200
+            pattern: "^https://scratch\\.mit\\.edu/projects/[0-9]+/?$"
+    Error:
+      type: object
+      required: [code, message, correlationId]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        correlationId: { type: string }
+
+  responses:
+    Object:
+      description: OK (shape defined in the milestone that builds it)
+      content:
+        application/json:
+          schema: { type: object }
+    List:
+      description: OK (item shape defined in the milestone that builds it)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items]
+            properties:
+              items: { type: array, items: { type: object } }
+    Created:
+      description: Created
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id]
+            properties:
+              id: { type: string }
+    Error:
+      description: >-
+        400 invalid input, 401 no or expired token, 403 role not allowed, 404 not found or
+        not a member, 409 conflict, 413 too large, 429 rate limited, 500 server error.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
