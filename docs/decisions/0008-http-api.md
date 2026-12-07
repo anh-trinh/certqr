@@ -7,7 +7,7 @@ date: 2026-12-07
 
 ## Context and problem statement
 
-CertQR needs a choice for this layer: aPI front door.
+CertQR needs a choice for this layer: API front door.
 
 ## Decision drivers
 
