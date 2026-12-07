@@ -39,6 +39,10 @@ QR-verified certificates for kids' coding classes. TypeScript on Node.js 24, pnp
 - One logical change per commit, and every commit passes `pnpm check`.
 - Branch `<type>/<issue>-<slug>`. PR body: what, why, how it was tested, risks, AI assistance, `Closes #N`.
 
+## Model and effort
+
+If a task does not state a model and effort, read docs/model-routing.md.
+
 ## Compact instructions
 
 When compacting, keep the task ID and its acceptance criteria, the files changed so far, failing checks with their causes, decisions with reasons, and the remaining steps. Drop file contents that can be read again.
