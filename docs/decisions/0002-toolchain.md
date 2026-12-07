@@ -43,3 +43,15 @@ Chosen option: **pnpm 11 workspaces, TypeScript 6 and a Node check runner (`tool
 
 - Good, because it is faster.
 - Bad, because typescript-eslint cannot run on it yet, so linting would break.
+
+## Language and runtime
+
+Added on 2026-12-07. Weights from the non-functional requirements: fit 25%, security 20%, cost 15%, maintainability 15%, AI tool handling 10%, performance and limits 10%, adoption and hiring 5%. Scores are 1 to 5 and higher is better (for cost, cheaper is better).
+
+| Option                                      | Fit | Sec | Cost | Maint | AI  | Perf | Adopt | Weighted |
+| ------------------------------------------- | --- | --- | ---- | ----- | --- | ---- | ----- | -------- |
+| **TypeScript on Node.js 24** (`nodejs24.x`) | 5   | 4   | 5    | 5     | 5   | 4    | 5     | **4.70** |
+| Go on `provided.al2023`                     | 3   | 5   | 5    | 4     | 4   | 5    | 3     | 4.15     |
+| Python 3.14                                 | 3   | 4   | 5    | 4     | 5   | 4    | 5     | 4.05     |
+
+Evidence: `nodejs24.x` is deprecated on 30 April 2028, which covers the project. Node.js 26 arrived on Lambda in November 2026 as a public preview runtime, so it is not used until it is generally available. One language across the app, the API, the renderer (Puppeteer is a Node library) and the CDK code means one toolchain and one `check` command. The maintainer's CV shows TypeScript and Node on AWS in production, which helps review speed, but it was not a weight.
