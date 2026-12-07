@@ -3,7 +3,7 @@ import {
   DescribeTableCommand,
 } from "@aws-sdk/client-dynamodb";
 import { expect, test } from "vitest";
-import { checkTable } from "../scripts/smoke-dev.mjs";
+import { checkTable } from "../scripts/check-table.mjs";
 
 function fakeClient(tableStatus, recoveryStatus) {
   const responses = new Map([
