@@ -173,7 +173,7 @@ paths:
       summary: Issue certificates for the rows (issuer or owner)
       description: >-
         Retrying with the same Idempotency-Key and body returns the same job and finishes
-        any rows not yet issued. The same key with a different body returns 409.
+        any rows still pending, without creating a second certificate for a row. The same key with a different body returns 409.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -253,9 +253,13 @@ components:
       items:
         type: object
         additionalProperties: false
-        required: [name, scratchUrl]
+        required: [givenName, familyName, scratchUrl]
         properties:
-          name: { type: string, minLength: 1, maxLength: 100 }
+          givenName: { type: string, minLength: 1, maxLength: 50 }
+          familyName:
+            type: string
+            maxLength: 50
+            description: May be empty. The public page shows only its initial.
           scratchUrl:
             type: string
             maxLength: 200
