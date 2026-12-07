@@ -38,8 +38,6 @@ describe("GitHub deploy role", () => {
               "token.actions.githubusercontent.com:sub": [
                 "repo:anh-trinh@13479665/certqr@1485398900:environment:dev",
                 "repo:anh-trinh@13479665/certqr@1485398900:environment:prod",
-                "repo:anh-trinh/certqr:environment:dev",
-                "repo:anh-trinh/certqr:environment:prod",
               ],
             },
           },
