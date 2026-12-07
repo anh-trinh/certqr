@@ -171,6 +171,14 @@ paths:
       - $ref: "#/components/parameters/ClassId"
     post:
       summary: Issue certificates for the rows (issuer or owner)
+      description: >-
+        Retrying with the same Idempotency-Key and body returns the same job and finishes
+        any rows not yet issued. The same key with a different body returns 409.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
       requestBody:
         required: true
         content:

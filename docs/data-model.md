@@ -4,17 +4,18 @@ One DynamoDB table, `certqr-<environment>-main`, with keys `PK` and `SK` and one
 
 ## Item types
 
-| Item               | PK                   | SK                | GSI1PK       | GSI1SK                      | Main attributes                                       |
-| ------------------ | -------------------- | ----------------- | ------------ | --------------------------- | ----------------------------------------------------- |
-| Workspace          | `WS#<ws>`            | `META`            |              |                             | name, createdAt                                       |
-| Membership         | `WS#<ws>`            | `MEMBER#<sub>`    | `USER#<sub>` | `WS#<ws>`                   | role, email                                           |
-| Invite             | `INVITE#<tokenHash>` | `META`            | `WS#<ws>`    | `INVITE#<expiresAt>#<hash>` | email, role, expiresAt (TTL)                          |
-| Template version   | `WS#<ws>`            | `TPL#<tpl>#V#<n>` |              |                             | S3 key, content hash; `<n>` is zero padded            |
-| Class              | `WS#<ws>`            | `CLASS#<class>`   |              |                             | class name, consent flag, who consented and when      |
-| Certificate        | `CLASS#<class>`      | `CERT#<cert>`     |              |                             | student name, Scratch link and username, status, hash |
-| Certificate lookup | `CERT#<cert>`        | `META`            |              |                             | ws, class                                             |
-| Issue job          | `JOB#<job>`          | `META`            |              |                             | ws, class, total, createdAt (TTL)                     |
-| Render task        | `JOB#<job>`          | `CERT#<cert>`     |              |                             | state, attempts, startedAt, finishedAt (TTL)          |
+| Item               | PK                   | SK                | GSI1PK       | GSI1SK                      | Main attributes                                          |
+| ------------------ | -------------------- | ----------------- | ------------ | --------------------------- | -------------------------------------------------------- |
+| Workspace          | `WS#<ws>`            | `META`            |              |                             | name, createdAt                                          |
+| Membership         | `WS#<ws>`            | `MEMBER#<sub>`    | `USER#<sub>` | `WS#<ws>`                   | role, email                                              |
+| Invite             | `INVITE#<tokenHash>` | `META`            | `WS#<ws>`    | `INVITE#<expiresAt>#<hash>` | email, role, expiresAt (TTL)                             |
+| Template version   | `WS#<ws>`            | `TPL#<tpl>#V#<n>` |              |                             | S3 key, content hash; `<n>` is zero padded               |
+| Class              | `WS#<ws>`            | `CLASS#<class>`   |              |                             | class name, consent flag, who consented and when         |
+| Certificate        | `CLASS#<class>`      | `CERT#<cert>`     |              |                             | student name, Scratch link and username, status, hash    |
+| Certificate lookup | `CERT#<cert>`        | `META`            |              |                             | ws, class                                                |
+| Issue job          | `JOB#<job>`          | `META`            |              |                             | ws, class, total, createdAt (TTL)                        |
+| Idempotency key    | `WS#<ws>`            | `IDEM#<key>`      |              |                             | job ID, request hash, expiresAt (TTL)                    |
+| Render task        | `JOB#<job>`          | `CERT#<cert>`     |              |                             | row number, state, attempts, startedAt, finishedAt (TTL) |
 
 Library templates ship as files in the templates bucket and have no item.
 
@@ -33,6 +34,7 @@ Every signed-in request first reads the membership item (`PK = WS#<ws>`, `SK = M
 | US-04 | Save an immutable version   | put with `attribute_not_exists(PK)`                    | table |
 | US-05 | Check pasted rows           | no stored data; rows are checked and returned          | none  |
 | US-06 | Create class                | put `CLASS#<class>`                                    | table |
+| US-06 | Claim the idempotency key   | put `IDEM#<key>` with `attribute_not_exists(PK)`       | table |
 | US-06 | Issue certificates          | batched transactions: certificate, lookup, render task | table |
 | US-06 | Poll job                    | `PK = JOB#<job>`                                       | table |
 | US-07 | Scan the QR code            | no database read; static files in S3                   | none  |
