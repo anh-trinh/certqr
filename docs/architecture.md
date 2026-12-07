@@ -65,7 +65,7 @@ flowchart TB
 ## Dynamic view: issue a class (US-06)
 
 1. The issuer submits the class. The API function checks the role, the consent flag and every row again on the server.
-2. For each row it creates a 16-byte random ID, builds canonical JSON (ID, template version and hash, field values, issue date, issuer workspace), and signs its SHA-256 digest with KMS.
+2. For each row it creates a 16-byte random ID, builds canonical JSON (ID, template version and hash, field values, issue date, issuer workspace, origin of the public site), and signs its SHA-256 digest with KMS.
 3. It writes the cert JSON, the signature and the static landing page to the public bucket, and a status file with a 5-minute cache lifetime, which meets the 10-minute revocation target in US-09.
 4. It puts one render job per certificate on the SQS queue and returns a job ID. The SPA polls the job status.
 5. The render worker loads the template version from S3, fills the escaped values and the QR image, renders the PNG and the page for the class PDF with JavaScript disabled and every non-`data:` request aborted, and writes the files to the files bucket.
