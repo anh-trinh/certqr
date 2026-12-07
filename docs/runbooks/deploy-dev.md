@@ -49,7 +49,7 @@ Re-running an old run (`gh run rerun`) deploys the old commit of that run. Use i
 A revert restores the template, not everything it did:
 
 - `cdk deploy` does not delete a stack that the code no longer defines.
-- Data does not come back. In `dev`, a change that removes or renames the table deletes the old one with its data.
+- A revert does not bring data back. In `dev`, a change that removes or renames the table deletes the old one. Because point-in-time recovery is on, DynamoDB [keeps a system backup](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery_Howitworks.html) of a deleted table for 35 days, named `certqr-dev-main$DeletedTableBackup`, which you can restore into a new table.
 
 ## When it fails
 
