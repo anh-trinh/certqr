@@ -87,14 +87,12 @@ function addAnomalyAlerts(scope: Construct, email: string): void {
   });
 }
 
-// Both subject forms: with immutable IDs and with names only.
+// Immutable IDs only: a reused owner or repository name cannot match.
 function githubSubjects(): string[] {
   const { owner, ownerId, repo, repoId } = config.github;
-  return [`${owner}@${ownerId}/${repo}@${repoId}`, `${owner}/${repo}`].flatMap(
-    (repository) =>
-      DEPLOY_ENVIRONMENTS.map(
-        (environment) => `repo:${repository}:environment:${environment}`,
-      ),
+  return DEPLOY_ENVIRONMENTS.map(
+    (environment) =>
+      `repo:${owner}@${ownerId}/${repo}@${repoId}:environment:${environment}`,
   );
 }
 

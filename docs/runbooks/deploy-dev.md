@@ -24,8 +24,6 @@ pnpm install --frozen-lockfile
 pnpm --filter infra exec cdk deploy CertqrFoundation
 ```
 
-After the first successful run, follow [After the first deploy from GitHub Actions](aws-foundation.md#after-the-first-deploy-from-github-actions).
-
 ## Watch or re-run
 
 ```powershell

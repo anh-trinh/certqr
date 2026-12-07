@@ -42,14 +42,6 @@ aws iam get-role --role-name certqr-github-deploy --query 'Role.Arn' --output te
 gh variable set AWS_DEPLOY_ROLE_ARN --body '<role arn>'
 ```
 
-## After the first deploy from GitHub Actions
-
-The trust policy also lists names-only subjects, which someone else could match if the repository name were ever reused. Remove them once the ID form is proven.
-
-1. In CloudTrail, Event history, region `ap-southeast-2`, open the first successful `AssumeRoleWithWebIdentity` event and read the subject (`userIdentity.userName`).
-2. If it has the ID form (`repo:anh-trinh@13479665/certqr@1485398900:...`), remove the names-only form from `githubSubjects()` in `infra/lib/foundation-stack.ts` and from its test, in a pull request.
-3. Deploy `CertqrFoundation` again.
-
 ## Activate the cost allocation tags
 
 Do this in the **management account** of the AWS Organization, not in `certqr`: Billing and Cost Management, Cost allocation tags, select `project`, `environment` and `owner`, then Activate. A tag can take up to 24 hours to appear.
@@ -77,4 +69,8 @@ Every deploy sends alerts to the value of `BUDGET_EMAIL` at that moment.
 
 - **The anomaly monitor fails to create.** Repeat steps 4 and 5 of "Before the first deploy", then deploy again.
 - **`Set BUDGET_EMAIL to the address that gets cost alerts.`** The variable is missing or is not an email address. Prepare the shell again.
-- **GitHub Actions cannot assume the role.** Check that the job declares `environment: dev` or `environment: prod` and `permissions: id-token: write`. Then compare the `sub` claim of the failed run (CloudTrail, `AssumeRoleWithWebIdentity`) with the subjects in the role's trust policy.
+- **GitHub Actions cannot assume the role.** Check that the job declares `environment: dev` or `environment: prod` and `permissions: id-token: write`. Then compare the `sub` claim of the failed run with the subjects in the role's trust policy. This command prints the claims of the latest attempts; in the console, Event history hides these read-only events until you filter by event name.
+
+  ```powershell
+  aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=AssumeRoleWithWebIdentity --region ap-southeast-2 --profile certqr-admin --max-results 5 --query 'Events[].Username' --output text
+  ```
