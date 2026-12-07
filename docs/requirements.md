@@ -79,7 +79,7 @@ As an issuer, I issue certificates for the whole class with one action.
 
 Given 25 valid rows and parent consent ticked, when I choose "Create 25 certificates", then within 2 minutes I can download one PDF for printing and 25 PNG files. Given consent not ticked, the action is disabled.
 
-ASVS: V2.3.1, V2.3.2, V2.3.3, V2.4.1, V5.3.2, V5.4.1, V8.2.1
+ASVS: V2.2.2, V2.3.1, V2.3.2, V2.3.3, V2.4.1, V5.3.2, V5.4.1, V8.2.1
 
 ### US-07
 
