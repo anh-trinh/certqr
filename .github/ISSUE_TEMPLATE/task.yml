@@ -1,0 +1,33 @@
+name: Task
+description: A planned piece of work with testable acceptance criteria.
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What is true when this task is done.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: One or more Given/When/Then statements.
+      placeholder: |
+        Given ...
+        When ...
+        Then ...
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Tier
+      options: [T0, T1, T2]
+    validations:
+      required: true
+  - type: textarea
+    id: test-notes
+    attributes:
+      label: Test notes
+      description: How the criteria will be tested.

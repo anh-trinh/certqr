@@ -1,0 +1,7 @@
+* @anh-trinh
+
+# Listed again so a later, broader rule cannot take these over unnoticed.
+/.github/workflows/ @anh-trinh
+/infra/ @anh-trinh
+/.claude/ @anh-trinh
+/SECURITY.md @anh-trinh
