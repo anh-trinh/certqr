@@ -1,5 +1,9 @@
 {
-  "attribution": { "commit": "Assisted-by: Claude Code", "pr": "" },
+  "attribution": {
+    "commit": "Assisted-by: Claude Code",
+    "pr": "",
+    "sessionUrl": false
+  },
   "permissions": {
     "deny": [
       "Read(.env)",
