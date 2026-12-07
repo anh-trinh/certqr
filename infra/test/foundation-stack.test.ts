@@ -86,6 +86,7 @@ describe("cost alerts", () => {
       BudgetType: "COST",
       TimeUnit: "MONTHLY",
       BudgetLimit: { Amount: 10, Unit: "USD" },
+      CostTypes: { IncludeCredit: false, IncludeRefund: false },
     });
     expect(budget.NotificationsWithSubscribers).toEqual([
       alert("ACTUAL", 50),

@@ -50,6 +50,8 @@ function addBudget(scope: Construct, email: string): void {
       budgetType: "COST",
       timeUnit: "MONTHLY",
       budgetLimit: { amount: MONTHLY_BUDGET_USD, unit: "USD" },
+      // Both default to true, which hides spend that credits are paying for.
+      costTypes: { includeCredit: false, includeRefund: false },
     },
     notificationsWithSubscribers: BUDGET_ALERTS.map(
       ([notificationType, threshold]) => ({
