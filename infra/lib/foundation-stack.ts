@@ -119,4 +119,13 @@ function addGithubDeployRole(scope: Construct): void {
       resources: [`arn:aws:iam::${config.account}:role/${bootstrapRoles}`],
     }),
   );
+  // Read-only, for the smoke test that runs after a dev deploy.
+  role.addToPolicy(
+    new iam.PolicyStatement({
+      actions: ["dynamodb:DescribeContinuousBackups", "dynamodb:DescribeTable"],
+      resources: [
+        `arn:aws:dynamodb:${config.region}:${config.account}:table/certqr-dev-*`,
+      ],
+    }),
+  );
 }

@@ -21,7 +21,7 @@ Chosen option: **OIDC with a role limited to the `dev` and `prod` environments**
 
 - The role `certqr-github-deploy` requires the audience `sts.amazonaws.com` and an exact subject. No wildcard is used.
 - The subject is listed with immutable IDs (`repo:anh-trinh@13479665/certqr@1485398900:environment:NAME`) and with names only (`repo:anh-trinh/certqr:environment:NAME`). The ID form of an environment subject is inferred from the documented branch form and is confirmed only by the first deploy.
-- The role may only call `sts:AssumeRole` on the CDK bootstrap roles of this account and region.
+- The role may only call `sts:AssumeRole` on the CDK bootstrap roles of this account and region, and `dynamodb:DescribeTable` and `dynamodb:DescribeContinuousBackups` on `certqr-dev-*` tables for the smoke test after a dev deploy.
 - A workflow needs `permissions: id-token: write` and an `environment:` of `dev` or `prod`.
 
 ### Consequences
