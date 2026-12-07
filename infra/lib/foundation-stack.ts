@@ -5,10 +5,9 @@ import {
   aws_iam as iam,
 } from "aws-cdk-lib";
 import type { Construct } from "constructs";
-import { config } from "./config.ts";
+import { config, DEPLOY_ENVIRONMENTS } from "./config.ts";
 
 const GITHUB_ISSUER = "token.actions.githubusercontent.com";
-const DEPLOY_ENVIRONMENTS = ["dev", "prod"];
 const MONTHLY_BUDGET_USD = 10;
 const ANOMALY_THRESHOLD_USD = 1;
 const BUDGET_ALERTS = [
@@ -118,6 +117,15 @@ function addGithubDeployRole(scope: Construct): void {
     new iam.PolicyStatement({
       actions: ["sts:AssumeRole"],
       resources: [`arn:aws:iam::${config.account}:role/${bootstrapRoles}`],
+    }),
+  );
+  // Read-only, for the smoke test that runs after a dev deploy.
+  role.addToPolicy(
+    new iam.PolicyStatement({
+      actions: ["dynamodb:DescribeContinuousBackups", "dynamodb:DescribeTable"],
+      resources: [
+        `arn:aws:dynamodb:${config.region}:${config.account}:table/certqr-dev-*`,
+      ],
     }),
   );
 }

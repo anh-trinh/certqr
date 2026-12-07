@@ -48,7 +48,7 @@ describe("GitHub deploy role", () => {
     });
   });
 
-  test("may only assume the CDK bootstrap roles, with no wildcard action", () => {
+  test("may only assume the CDK bootstrap roles and describe dev tables", () => {
     const role = only("AWS::IAM::Role");
 
     expect(role.properties.ManagedPolicyArns).toBeUndefined();
@@ -62,6 +62,15 @@ describe("GitHub deploy role", () => {
         Action: "sts:AssumeRole",
         Resource:
           "arn:aws:iam::778355769242:role/cdk-hnb659fds-*-778355769242-ap-southeast-2",
+      },
+      {
+        Effect: "Allow",
+        Action: [
+          "dynamodb:DescribeContinuousBackups",
+          "dynamodb:DescribeTable",
+        ],
+        Resource:
+          "arn:aws:dynamodb:ap-southeast-2:778355769242:table/certqr-dev-*",
       },
     ]);
   });

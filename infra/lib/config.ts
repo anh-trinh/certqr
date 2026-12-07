@@ -1,3 +1,6 @@
+export const DEPLOY_ENVIRONMENTS = ["dev", "prod"] as const;
+export type DeployEnvironment = (typeof DEPLOY_ENVIRONMENTS)[number];
+
 // The budget email is deliberately absent: it comes from BUDGET_EMAIL at synth.
 export const config = {
   account: "778355769242",
