@@ -1,0 +1,66 @@
+# Deploy dev runbook
+
+The workflow `.github/workflows/deploy-dev.yml` deploys the `dev` stage. Commands are for PowerShell 7, run from the repository root.
+
+## What the workflow does
+
+It runs on every push to `main`, and on demand. Only one run deploys at a time, and a running deploy is never cancelled.
+
+1. Installs the dependencies in the lockfile.
+2. Assumes the role in the variable `AWS_DEPLOY_ROLE_ARN` through OpenID Connect. No AWS key is stored in GitHub.
+3. Deploys the stacks in `Dev/*`. Today that is `Dev-CertqrData`, which holds the table `certqr-dev-main`.
+4. Runs `infra/scripts/smoke-dev.mjs`, which fails unless the table is `ACTIVE` with point-in-time recovery `ENABLED`.
+
+It never deploys `CertqrFoundation`. The `BUDGET_EMAIL` in the workflow is a placeholder that only lets the app synthesise.
+
+## When the deploy role changes
+
+The workflow cannot update its own role. After a change to `CertqrFoundation`, deploy it from your machine **before** you merge, from the branch that holds the change. The smoke step needs this for its first run.
+
+Prepare the shell as in the [AWS foundation runbook](aws-foundation.md#prepare-the-shell), then:
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm --filter infra exec cdk deploy CertqrFoundation
+```
+
+After the first successful run, follow [After the first deploy from GitHub Actions](aws-foundation.md#after-the-first-deploy-from-github-actions).
+
+## Watch or re-run
+
+```powershell
+gh run list --workflow deploy-dev.yml --limit 5
+gh run watch
+```
+
+To deploy the current `main` again:
+
+```powershell
+gh workflow run deploy-dev.yml --ref main
+```
+
+Re-running an old run (`gh run rerun`) deploys the old commit of that run. Use it only for the latest run.
+
+## Roll back
+
+1. Revert the commit on a new branch: `git revert <sha>`.
+2. Open a pull request and merge it. The workflow deploys the reverted code.
+
+A revert restores the template, not everything it did:
+
+- `cdk deploy` does not delete a stack that the code no longer defines.
+- Data does not come back. In `dev`, a change that removes or renames the table deletes the old one with its data.
+
+## When it fails
+
+- **The job does not start, or the environment refuses it.** The `dev` environment allows `main` only. Check the branch of the run.
+- **The role cannot be assumed.** Check `gh variable list` for `AWS_DEPLOY_ROLE_ARN`, and that the job still declares `environment: dev` and `id-token: write`. Then see [Troubleshooting](aws-foundation.md#troubleshooting).
+- **`cdk deploy` cannot assume a `cdk-hnb659fds-*` role.** Check that the account is bootstrapped and that the bootstrap role trusts the account `778355769242`:
+
+  ```powershell
+  aws iam get-role --role-name cdk-hnb659fds-deploy-role-778355769242-ap-southeast-2 --query 'Role.AssumeRolePolicyDocument' --profile certqr-admin
+  ```
+
+- **CloudFormation reports that `certqr-dev-main` already exists.** A table with that name exists outside the stack. Check that it holds nothing you need before you delete it.
+- **The smoke step reports `AccessDeniedException`.** The deployed role is older than the code. Follow [When the deploy role changes](#when-the-deploy-role-changes), then re-run.
+- **The smoke step prints another status.** Open the table in the DynamoDB console, region `ap-southeast-2`, and read the events of the stack `Dev-CertqrData`.
