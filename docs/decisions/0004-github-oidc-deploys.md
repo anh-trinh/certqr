@@ -27,7 +27,8 @@ Chosen option: **OIDC with a role limited to the `dev` and `prod` environments**
 ### Consequences
 
 - Good, because no long-lived AWS key exists anywhere.
-- Bad, because the role is in effect an administrator: the default CDK bootstrap lets CloudFormation act with `AdministratorAccess`. The protection rules of the two environments are the real control, so both must allow `main` only, and `prod` must require a reviewer.
+- Bad, because the role is in effect an administrator: the default CDK bootstrap lets CloudFormation act with `AdministratorAccess`. Both environments must allow `main` only, which makes the effective control **who can merge into `main`**, including changes to workflows.
+- Bad, because the required reviewer on `prod` does not protect `prod` resources: a job that declares `environment: dev` gets the same role with no approval. If `prod` needs an approval gate, require a reviewer on `dev` as well, or move `prod` to its own account.
 - Bad, because names can be reused after a rename or deletion. Remove the names-only subjects once a deploy has succeeded with the ID form.
 
 ## Pros and cons of the options
@@ -40,4 +41,4 @@ Chosen option: **OIDC with a role limited to the `dev` and `prod` environments**
 ### Branch or repository-wide subject
 
 - Good, because no GitHub environments are needed.
-- Bad, because a branch subject has no required reviewer, and a repository-wide subject lets any branch assume the role.
+- Bad, because a branch subject cannot gain a required reviewer later without changing the trust policy, and a repository-wide subject lets any branch assume the role.
