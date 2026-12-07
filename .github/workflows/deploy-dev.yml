@@ -17,6 +17,8 @@ jobs:
   deploy:
     name: deploy
     runs-on: ubuntu-latest
+    # A running deploy is never cancelled, so a hung one must end by itself.
+    timeout-minutes: 30
     environment: dev
     permissions:
       contents: read
