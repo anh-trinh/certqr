@@ -12,6 +12,10 @@ updates:
         update-types: [minor, patch]
     commit-message:
       prefix: build(deps)
+    ignore:
+      # The types must match the Node major in engines; raise both together.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
