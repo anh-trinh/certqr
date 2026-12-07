@@ -44,7 +44,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # The commit hook only scans staged changes, so CI uses the history hook.
-      - run: pipx run pre-commit run gitleaks-history --hook-stage manual --all-files
+      - run: pipx run pre-commit==4.7.0 run gitleaks-history --hook-stage manual --all-files --verbose
 
   audit:
     name: audit
