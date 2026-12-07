@@ -1,10 +1,15 @@
 import { App, Tags } from "aws-cdk-lib";
+import type { IConstruct } from "constructs";
 import { config } from "./config.ts";
+
+export function addDefaultTags(scope: IConstruct, environment: string): void {
+  Tags.of(scope).add("project", "certqr");
+  Tags.of(scope).add("environment", environment);
+  Tags.of(scope).add("owner", config.owner);
+}
 
 export function createApp(): App {
   const app = new App();
-  Tags.of(app).add("project", "certqr");
-  Tags.of(app).add("environment", config.environment);
-  Tags.of(app).add("owner", config.owner);
+  addDefaultTags(app, config.environment);
   return app;
 }

@@ -1,0 +1,22 @@
+import { Stage } from "aws-cdk-lib";
+import type { Construct } from "constructs";
+import { addDefaultTags } from "./app.ts";
+import { config, type DeployEnvironment } from "./config.ts";
+import { DataStack } from "./data-stack.ts";
+
+export interface AppStageProps {
+  environment: DeployEnvironment;
+}
+
+export class AppStage extends Stage {
+  readonly data: DataStack;
+
+  constructor(scope: Construct, id: string, props: AppStageProps) {
+    super(scope, id, {
+      env: { account: config.account, region: config.region },
+    });
+    // The app's tags stop at a stage boundary.
+    addDefaultTags(this, props.environment);
+    this.data = new DataStack(this, "CertqrData", props.environment);
+  }
+}

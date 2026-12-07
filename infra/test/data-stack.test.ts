@@ -1,0 +1,94 @@
+import { Template } from "aws-cdk-lib/assertions";
+import { describe, expect, test } from "vitest";
+import { AppStage } from "../lib/app-stage.ts";
+import { createApp } from "../lib/app.ts";
+import { DEPLOY_ENVIRONMENTS, type DeployEnvironment } from "../lib/config.ts";
+
+function stageFor(environment: DeployEnvironment) {
+  return new AppStage(createApp(), "Probe", { environment });
+}
+
+function tableOf(environment: DeployEnvironment) {
+  const template = Template.fromStack(stageFor(environment).data);
+  const found = Object.values(
+    template.findResources("AWS::DynamoDB::GlobalTable"),
+  );
+  expect(found).toHaveLength(1);
+  return found[0]!;
+}
+
+describe.each(DEPLOY_ENVIRONMENTS)("the %s table", (environment) => {
+  const { Properties: properties } = tableOf(environment);
+  const [replica] = properties.Replicas;
+
+  test("is named after its environment", () => {
+    expect(properties.TableName).toBe(`certqr-${environment}-main`);
+  });
+
+  test("has string keys PK and SK and the index GSI1", () => {
+    expect(properties.AttributeDefinitions).toEqual(
+      ["PK", "SK", "GSI1PK", "GSI1SK"].map((name) => ({
+        AttributeName: name,
+        AttributeType: "S",
+      })),
+    );
+    expect(properties.KeySchema).toEqual([
+      { AttributeName: "PK", KeyType: "HASH" },
+      { AttributeName: "SK", KeyType: "RANGE" },
+    ]);
+    expect(properties.GlobalSecondaryIndexes).toEqual([
+      {
+        IndexName: "GSI1",
+        KeySchema: [
+          { AttributeName: "GSI1PK", KeyType: "HASH" },
+          { AttributeName: "GSI1SK", KeyType: "RANGE" },
+        ],
+        Projection: { ProjectionType: "ALL" },
+      },
+    ]);
+  });
+
+  test("bills on demand", () => {
+    expect(properties.BillingMode).toBe("PAY_PER_REQUEST");
+  });
+
+  test("keeps point-in-time recovery on", () => {
+    expect(replica.PointInTimeRecoverySpecification).toEqual({
+      PointInTimeRecoveryEnabled: true,
+    });
+  });
+
+  // The app's own tags stop at a stage boundary.
+  test("carries the default tags with its own environment", () => {
+    expect(replica.Tags).toEqual([
+      { Key: "environment", Value: environment },
+      { Key: "owner", Value: "anh-trinh" },
+      { Key: "project", Value: "certqr" },
+    ]);
+  });
+});
+
+test.each([
+  ["dev", false, "Delete"],
+  ["prod", true, "Retain"],
+] as const)(
+  "the %s table has deletion protection %s and removal policy %s",
+  (environment, isProtected, policy) => {
+    const table = tableOf(environment);
+
+    expect(table.Properties.Replicas[0].DeletionProtectionEnabled).toBe(
+      isProtected,
+    );
+    expect(table.DeletionPolicy).toBe(policy);
+    expect(table.UpdateReplacePolicy).toBe(policy);
+  },
+);
+
+test("deploys to the configured account and region", () => {
+  const { data } = stageFor("dev");
+
+  expect([data.account, data.region]).toEqual([
+    "778355769242",
+    "ap-southeast-2",
+  ]);
+});

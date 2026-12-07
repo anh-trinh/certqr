@@ -5,10 +5,9 @@ import {
   aws_iam as iam,
 } from "aws-cdk-lib";
 import type { Construct } from "constructs";
-import { config } from "./config.ts";
+import { config, DEPLOY_ENVIRONMENTS } from "./config.ts";
 
 const GITHUB_ISSUER = "token.actions.githubusercontent.com";
-const DEPLOY_ENVIRONMENTS = ["dev", "prod"];
 const MONTHLY_BUDGET_USD = 10;
 const ANOMALY_THRESHOLD_USD = 1;
 const BUDGET_ALERTS = [
