@@ -42,10 +42,12 @@ export class AuthStack extends Stack {
 
     const client = pool.addClient("WebClient", {
       generateSecret: false,
-      // Naming one flow as off leaves only token refresh; {} keeps the defaults.
+      // Naming one flow as off lists none; {} keeps the defaults.
       authFlows: { userSrp: false },
       // A browser holds this token, so a stolen one must not last 30 days.
       refreshTokenValidity: Duration.days(1),
+      // RFC 9700: a public client rotates. The grace period covers a retry.
+      refreshTokenRotationGracePeriod: Duration.seconds(10),
       oAuth: {
         // Naming the flows matters: the CDK default also enables implicit.
         flows: { authorizationCodeGrant: true },

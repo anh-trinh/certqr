@@ -79,10 +79,20 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s staff sign-in", (environment) => {
   });
 
   // Left unset, Cognito also allows password and custom sign-in through its API.
-  test("allows no sign-in through the API, only token refresh", () => {
+  // Refresh goes through the token endpoint, which needs no flow listed here.
+  test("allows no sign-in through the API", () => {
     const client = propertiesOf("AWS::Cognito::UserPoolClient");
 
-    expect(client.ExplicitAuthFlows).toEqual(["ALLOW_REFRESH_TOKEN_AUTH"]);
+    expect(client.ExplicitAuthFlows).toEqual([]);
+  });
+
+  test("replaces the refresh token each time it is used", () => {
+    const client = propertiesOf("AWS::Cognito::UserPoolClient");
+
+    expect(client.RefreshTokenRotation).toEqual({
+      Feature: "ENABLED",
+      RetryGracePeriodSeconds: 10,
+    });
   });
 
   test("ends a browser session's refresh token after one day", () => {
