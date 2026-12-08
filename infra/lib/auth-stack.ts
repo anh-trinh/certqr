@@ -9,11 +9,18 @@ import {
 import type { Construct } from "constructs";
 import { config, type DeployEnvironment } from "./config.ts";
 
+export interface AuthStackProps {
+  environment: DeployEnvironment;
+  webUrl: string;
+}
+
 export class AuthStack extends Stack {
-  constructor(scope: Construct, id: string, environment: DeployEnvironment) {
+  constructor(scope: Construct, id: string, props: AuthStackProps) {
     super(scope, id);
+    const { environment } = props;
     const isProd = environment === "prod";
     const settings = config.auth[environment];
+    const appUrls = [settings.appUrl, props.webUrl];
 
     const pool = new cognito.UserPool(this, "StaffPool", {
       userPoolName: `certqr-${environment}-staff`,
@@ -56,8 +63,8 @@ export class AuthStack extends Stack {
           cognito.OAuthScope.EMAIL,
           cognito.OAuthScope.PROFILE,
         ],
-        callbackUrls: [settings.appUrl],
-        logoutUrls: [settings.appUrl],
+        callbackUrls: appUrls,
+        logoutUrls: appUrls,
       },
       supportedIdentityProviders: [
         cognito.UserPoolClientIdentityProvider.GOOGLE,

@@ -74,8 +74,23 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s staff sign-in", (environment) => {
       "profile",
     ]);
     expect(client.SupportedIdentityProviders).toEqual(["Google"]);
-    expect(client.CallbackURLs).toEqual([settings.appUrl]);
-    expect(client.LogoutURLs).toEqual([settings.appUrl]);
+  });
+
+  test("returns the browser only to the configured URL and the web app", () => {
+    const client = propertiesOf("AWS::Cognito::UserPoolClient");
+    const urls = [
+      settings.appUrl,
+      // The distribution's domain, imported from the edge stack.
+      {
+        "Fn::Join": [
+          "",
+          ["https://", { "Fn::ImportValue": expect.any(String) }],
+        ],
+      },
+    ];
+
+    expect(client.CallbackURLs).toEqual(urls);
+    expect(client.LogoutURLs).toEqual(urls);
   });
 
   // Left unset, Cognito also allows password and custom sign-in through its API.

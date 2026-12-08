@@ -4,6 +4,7 @@ import { addDefaultTags } from "./app.ts";
 import { AuthStack } from "./auth-stack.ts";
 import { config, type DeployEnvironment } from "./config.ts";
 import { DataStack } from "./data-stack.ts";
+import { EdgeStack } from "./edge-stack.ts";
 
 export interface AppStageProps {
   environment: DeployEnvironment;
@@ -12,6 +13,7 @@ export interface AppStageProps {
 export class AppStage extends Stage {
   readonly data: DataStack;
   readonly auth: AuthStack;
+  readonly edge: EdgeStack;
 
   constructor(scope: Construct, id: string, props: AppStageProps) {
     super(scope, id, {
@@ -20,6 +22,10 @@ export class AppStage extends Stage {
     // The app's tags stop at a stage boundary.
     addDefaultTags(this, props.environment);
     this.data = new DataStack(this, "CertqrData", props.environment);
-    this.auth = new AuthStack(this, "CertqrAuth", props.environment);
+    this.edge = new EdgeStack(this, "CertqrEdge", props.environment);
+    this.auth = new AuthStack(this, "CertqrAuth", {
+      environment: props.environment,
+      webUrl: this.edge.appUrl,
+    });
   }
 }
