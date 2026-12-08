@@ -7,7 +7,7 @@ The workflow `.github/workflows/deploy-dev.yml` deploys the `dev` stage. Command
 It runs on every push to `main`, and on demand. Only one run deploys at a time, and a running deploy is never cancelled.
 
 1. Installs the dependencies in the lockfile.
-2. Builds the web app, before the job has any AWS credentials.
+2. Builds the web app, before the AWS credentials are loaded. This does not isolate the build: the job has `id-token: write`, so any step in it can request its own credentials.
 3. Assumes the role in the variable `AWS_DEPLOY_ROLE_ARN` through OpenID Connect. No AWS key is stored in GitHub.
 4. Deploys the stacks in `Dev/*`:
    - `Dev-CertqrData`: the table `certqr-dev-main`.

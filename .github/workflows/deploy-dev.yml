@@ -33,7 +33,8 @@ jobs:
         with:
           node-version: 24
       - run: pnpm install --frozen-lockfile
-      # Built before the AWS credentials exist, so no build tool can use them.
+      # Built before the AWS credentials are loaded. This is not isolation:
+      # with id-token: write, any step in the job can request its own.
       - run: pnpm --filter web build
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
