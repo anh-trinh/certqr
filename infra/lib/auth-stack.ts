@@ -1,5 +1,6 @@
 import {
   CfnOutput,
+  Duration,
   RemovalPolicy,
   SecretValue,
   Stack,
@@ -41,6 +42,8 @@ export class AuthStack extends Stack {
       generateSecret: false,
       // Naming one flow as off leaves only token refresh; {} keeps the defaults.
       authFlows: { userSrp: false },
+      // A browser holds this token, so a stolen one must not last 30 days.
+      refreshTokenValidity: Duration.days(1),
       oAuth: {
         // Naming the flows matters: the CDK default also enables implicit.
         flows: { authorizationCodeGrant: true },

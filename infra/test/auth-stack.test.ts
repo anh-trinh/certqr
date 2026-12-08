@@ -78,6 +78,13 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s staff sign-in", (environment) => {
     expect(client.ExplicitAuthFlows).toEqual(["ALLOW_REFRESH_TOKEN_AUTH"]);
   });
 
+  test("ends a browser session's refresh token after one day", () => {
+    const client = propertiesOf("AWS::Cognito::UserPoolClient");
+
+    expect(client.RefreshTokenValidity).toBe(24 * 60);
+    expect(client.TokenValidityUnits).toEqual({ RefreshToken: "minutes" });
+  });
+
   test("serves managed login on its own domain prefix", () => {
     const domain = propertiesOf("AWS::Cognito::UserPoolDomain");
     const branding = propertiesOf("AWS::Cognito::ManagedLoginBranding");
