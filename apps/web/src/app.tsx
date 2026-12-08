@@ -39,6 +39,7 @@ export function App({ manager, signInFailed }: AppProps) {
           ) : (
             <SignInPage
               failed={failed.signIn}
+              signOutFailed={failed.signOut}
               onSignIn={() => leave("signIn", signIn(manager))}
             />
           )

@@ -164,4 +164,22 @@ describe("signing out", () => {
     );
     expect(await workspaces()).toBeDefined();
   });
+
+  test("says so when the sign-in service session cannot be ended", async () => {
+    const manager = await signedIn();
+    vi.spyOn(manager, "revokeTokens").mockResolvedValue();
+    vi.spyOn(manager, "signoutRedirect").mockRejectedValue(
+      new Error("offline"),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    show(manager);
+    await workspaces();
+
+    click("Sign out");
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Sign-out did not finish",
+    );
+    expect(await signInButton()).toBeDefined();
+  });
 });
