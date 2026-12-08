@@ -20,6 +20,8 @@ export class AuthStack extends Stack {
       featurePlan: cognito.FeaturePlan.ESSENTIALS,
       selfSignUpEnabled: false,
       signInAliases: { email: true },
+      // Fixed at creation, and CDK defaults to case-sensitive.
+      signInCaseSensitive: false,
       deletionProtection: isProd,
       removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });

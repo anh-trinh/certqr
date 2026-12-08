@@ -32,6 +32,13 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s staff sign-in", (environment) => {
     expect(pool.UserPoolTier).toBe("ESSENTIALS");
   });
 
+  // Cognito fixes this at creation; changing it later replaces the pool.
+  test("treats one email in two letter cases as one user", () => {
+    const pool = propertiesOf("AWS::Cognito::UserPool");
+
+    expect(pool.UsernameConfiguration).toEqual({ CaseSensitive: false });
+  });
+
   test("takes the email and its verified flag from Google", () => {
     const google = propertiesOf("AWS::Cognito::UserPoolIdentityProvider");
 
