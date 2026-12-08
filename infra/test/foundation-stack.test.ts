@@ -46,7 +46,8 @@ describe("GitHub deploy role", () => {
     });
   });
 
-  test("may only assume the CDK bootstrap roles and describe dev tables", () => {
+  test("may only assume CDK roles, describe dev tables and publish dev web", () => {
+    const webBucket = "arn:aws:s3:::certqr-dev-web-778355769242";
     const role = only("AWS::IAM::Role");
 
     expect(role.properties.ManagedPolicyArns).toBeUndefined();
@@ -69,6 +70,19 @@ describe("GitHub deploy role", () => {
         ],
         Resource:
           "arn:aws:dynamodb:ap-southeast-2:778355769242:table/certqr-dev-*",
+      },
+      { Effect: "Allow", Action: "s3:ListBucket", Resource: webBucket },
+      { Effect: "Allow", Action: "s3:PutObject", Resource: `${webBucket}/*` },
+      {
+        Effect: "Allow",
+        Action: "cloudfront:CreateInvalidation",
+        Resource: "arn:aws:cloudfront::778355769242:distribution/*",
+        Condition: {
+          StringEquals: {
+            "aws:ResourceTag/project": "certqr",
+            "aws:ResourceTag/environment": "dev",
+          },
+        },
       },
     ]);
   });
