@@ -1,0 +1,117 @@
+/* Security-paper green, certificate ink, one certificate frame. */
+:root {
+  --ink: #14213d;
+  --paper: #ffffff;
+  --ground: #e6f0ea;
+  --seal: #0b6246;
+  --alarm: #9b1c1c;
+  --display:
+    "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --body: system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  color: var(--ink);
+  background: var(--ground);
+  font-family: var(--body);
+  line-height: 1.6;
+}
+
+body {
+  margin: 0;
+}
+
+h1 {
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1.15;
+  margin: 0 0 0.75rem;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 2.75rem;
+  padding: 0 1.5rem;
+  border: 2px solid var(--seal);
+  border-radius: 0.25rem;
+  color: var(--paper);
+  background: var(--seal);
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+button.quiet {
+  color: var(--seal);
+  background: transparent;
+}
+
+button.quiet:hover {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.problem {
+  color: var(--alarm);
+  font-weight: 600;
+}
+
+.sign-in {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 1.5rem;
+  box-sizing: border-box;
+}
+
+.certificate {
+  width: min(30rem, 100%);
+  box-sizing: border-box;
+  padding: 3rem 2rem;
+  text-align: center;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  outline: 4px double var(--ink);
+  outline-offset: -0.875rem;
+}
+
+.certificate h1 {
+  font-size: 3rem;
+}
+
+.certificate p {
+  margin: 0 0 1.5rem;
+}
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--paper);
+  border-bottom: 4px double var(--ink);
+}
+
+.brand {
+  font-family: var(--display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  margin-right: auto;
+}
+
+.account {
+  overflow-wrap: anywhere;
+}
+
+.page {
+  max-width: 45rem;
+  padding: 2.5rem 1.5rem;
+}
