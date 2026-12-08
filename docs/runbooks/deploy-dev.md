@@ -7,15 +7,29 @@ The workflow `.github/workflows/deploy-dev.yml` deploys the `dev` stage. Command
 It runs on every push to `main`, and on demand. Only one run deploys at a time, and a running deploy is never cancelled.
 
 1. Installs the dependencies in the lockfile.
-2. Assumes the role in the variable `AWS_DEPLOY_ROLE_ARN` through OpenID Connect. No AWS key is stored in GitHub.
-3. Deploys the stacks in `Dev/*`. Today that is `Dev-CertqrData`, which holds the table `certqr-dev-main`.
-4. Runs `infra/scripts/smoke-dev.mjs`, which fails unless the table is `ACTIVE` with point-in-time recovery `ENABLED`.
+2. Builds the web app, before the job has any AWS credentials.
+3. Assumes the role in the variable `AWS_DEPLOY_ROLE_ARN` through OpenID Connect. No AWS key is stored in GitHub.
+4. Deploys the stacks in `Dev/*`:
+   - `Dev-CertqrData`: the table `certqr-dev-main`.
+   - `Dev-CertqrEdge`: the private web bucket and its CloudFront distribution.
+   - `Dev-CertqrAuth`: the staff user pool.
+5. Writes the web app's `config.json` from the stack outputs with `infra/scripts/web-config.mjs`.
+6. Uploads the web app, then invalidates `/index.html` and `/config.json`. Files from earlier builds stay in the bucket, for pages that are still open.
+7. Runs `infra/scripts/smoke-dev.mjs`, which fails unless the table is `ACTIVE` with point-in-time recovery `ENABLED`.
 
 It never deploys `CertqrFoundation`. The `BUDGET_EMAIL` in the workflow is a placeholder that only lets the app synthesise.
 
+## Find the web address
+
+The output `AppUrl` of `Dev-CertqrEdge` is the address of the web app.
+
+```powershell
+aws cloudformation describe-stacks --stack-name Dev-CertqrEdge --query "Stacks[0].Outputs" --region ap-southeast-2 --profile certqr-admin
+```
+
 ## When the deploy role changes
 
-The workflow cannot update its own role. After a change to `CertqrFoundation`, deploy it from your machine **before** you merge, from the branch that holds the change. The smoke step needs this for its first run.
+The workflow cannot update its own role. After a change to `CertqrFoundation`, deploy it from your machine **before** you merge, from the branch that holds the change. The steps that use the role, the web upload and the smoke test, need this for their first run.
 
 Prepare the shell as in the [AWS foundation runbook](aws-foundation.md#prepare-the-shell), then:
 
@@ -60,5 +74,6 @@ A revert restores the template, not everything it did:
   ```
 
 - **CloudFormation reports that `certqr-dev-main` already exists.** A table with that name exists outside the stack. Check that it holds nothing you need before you delete it.
-- **The smoke step reports `AccessDeniedException`.** The deployed role is older than the code. Follow [When the deploy role changes](#when-the-deploy-role-changes), then re-run.
+- **The upload, the invalidation or the smoke step reports `AccessDenied` or `AccessDeniedException`.** The deployed role is older than the code. Follow [When the deploy role changes](#when-the-deploy-role-changes), then re-run.
+- **The config step reports `cdk deploy gave no usable <name>`.** A stack no longer has that output. Compare the outputs of `Dev-CertqrEdge` and `Dev-CertqrAuth` with `infra/scripts/web-config.mjs`.
 - **The smoke step prints another status.** Open the table in the DynamoDB console, region `ap-southeast-2`, and read the events of the stack `Dev-CertqrData`.
