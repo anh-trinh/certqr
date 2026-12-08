@@ -73,7 +73,7 @@ flowchart TB
 
 ## Deployment view
 
-One AWS account holds two CDK stages, `dev` and `prod`, separated by name prefixes and IAM conditions ([ADR 0005](decisions/0005-one-account-two-stages.md)). CloudFront is global and serves the SPA, the public pages and the API under one domain, so the app needs no CORS for the API. Everything else runs in ap-southeast-2.
+One AWS account holds two CDK stages, `dev` and `prod`, separated by name prefixes and IAM conditions ([ADR 0006](decisions/0006-one-account-two-stages.md)). CloudFront is global and serves the SPA, the public pages and the API under one domain, so the app needs no CORS for the API. Everything else runs in ap-southeast-2.
 
 ```mermaid
 flowchart TB
@@ -97,15 +97,15 @@ First cut: one DynamoDB table with keys `PK`/`SK` and one global secondary index
 
 ## Decisions
 
-- [GitHub OIDC deploys](decisions/0004-github-oidc-deploys.md): no long-lived AWS keys in CI.
-- [One account, two stages](decisions/0005-one-account-two-stages.md): low cost and effort for one operator.
-- [AWS serverless](decisions/0006-aws-serverless-hosting.md): idle cost near zero, data stays in Sydney.
+- [GitHub OIDC deploys](decisions/0005-github-oidc-deploys.md): no long-lived AWS keys in CI.
+- [One account, two stages](decisions/0006-one-account-two-stages.md): low cost and effort for one operator.
+- [AWS serverless](decisions/0007-aws-serverless-hosting.md): idle cost near zero, data stays in Sydney.
 - [TypeScript on Node.js 24](decisions/0002-toolchain.md): one language and one check command.
-- [React and Vite SPA](decisions/0007-react-vite-spa.md): no server rendering behind sign-in.
-- [HTTP API](decisions/0008-http-api.md): tokens validated before Lambda runs.
-- [DynamoDB](decisions/0009-dynamodb.md): small known access patterns, no resume delay.
-- [Cognito](decisions/0010-cognito.md): free at this scale, data in Sydney.
-- [Chromium on Lambda](decisions/0011-chromium-on-lambda.md): renders arbitrary template CSS.
-- [AWS CDK](decisions/0012-aws-cdk.md): same language as the app.
-- [KMS signing](decisions/0013-kms-signing.md): the private key never leaves KMS.
-- [Scope of v0.1](decisions/0014-scope-of-v0-1.md): kids mode only, fewer trust boundaries.
+- [React and Vite SPA](decisions/0008-react-vite-spa.md): no server rendering behind sign-in.
+- [HTTP API](decisions/0009-http-api.md): tokens validated before Lambda runs.
+- [DynamoDB](decisions/0010-dynamodb.md): small known access patterns, no resume delay.
+- [Cognito](decisions/0011-cognito.md): free at this scale, data in Sydney.
+- [Chromium on Lambda](decisions/0012-chromium-on-lambda.md): renders arbitrary template CSS.
+- [AWS CDK](decisions/0013-aws-cdk.md): same language as the app.
+- [KMS signing](decisions/0014-kms-signing.md): the private key never leaves KMS.
+- [Scope of v0.1](decisions/0015-scope-of-v0-1.md): kids mode only, fewer trust boundaries.

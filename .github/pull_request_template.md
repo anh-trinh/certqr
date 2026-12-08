@@ -8,15 +8,13 @@
 
 ## Risks
 
-## AI assistance
-
-<!-- Tool used and what it did, or "none". -->
-
 ## Checklist
 
 - [ ] Tests written first
 - [ ] Docs updated
 - [ ] ADR added if this makes a decision
 - [ ] No secrets or real personal data
+
+AI assistance: <!-- What Claude Code did; what the author reviewed and tested. -->
 
 Closes #

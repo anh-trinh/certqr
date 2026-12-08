@@ -8,7 +8,7 @@ The stack `CertqrFoundation` holds the account-wide guardrails: a 10 USD monthly
 2. Configure the sign-in profile once: `aws configure sso --profile certqr-admin`.
 3. Create the GitHub environments **before** the role exists (repository Settings, Environments). A workflow that names a missing environment creates it with no protection rules.
    - `dev`: deployment branches limited to `main`.
-   - `prod`: deployment branches limited to `main`, with a required reviewer. The reviewer does not protect `prod` resources on its own; see ADR 0004.
+   - `prod`: deployment branches limited to `main`, with a required reviewer. The reviewer does not protect `prod` resources on its own; see ADR 0005.
 4. Enable Cost Explorer: in the **management account** of the AWS Organization, open Billing and Cost Management, Cost Explorer. AWS can take up to 24 hours to prepare the data.
 5. Check that `certqr` has no AWS services anomaly monitor yet. AWS may have created a default one, and an account may allow only one (neither is confirmed in the AWS documentation). If one is listed, delete it under Cost Anomaly Detection, Cost monitors.
 

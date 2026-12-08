@@ -50,18 +50,18 @@ More views in [docs/architecture.md](docs/architecture.md).
 
 ## Key decisions
 
-- [GitHub OIDC deploys](docs/decisions/0004-github-oidc-deploys.md): no long-lived AWS keys in CI.
-- [One account, two stages](docs/decisions/0005-one-account-two-stages.md): low cost and effort for one operator.
-- [AWS serverless](docs/decisions/0006-aws-serverless-hosting.md): idle cost near zero, data stays in Sydney.
+- [GitHub OIDC deploys](docs/decisions/0005-github-oidc-deploys.md): no long-lived AWS keys in CI.
+- [One account, two stages](docs/decisions/0006-one-account-two-stages.md): low cost and effort for one operator.
+- [AWS serverless](docs/decisions/0007-aws-serverless-hosting.md): idle cost near zero, data stays in Sydney.
 - [TypeScript on Node.js 24](docs/decisions/0002-toolchain.md): one language and one check command.
-- [React and Vite SPA](docs/decisions/0007-react-vite-spa.md): no server rendering behind sign-in.
-- [HTTP API](docs/decisions/0008-http-api.md): tokens validated before Lambda runs.
-- [DynamoDB](docs/decisions/0009-dynamodb.md): small known access patterns, no resume delay.
-- [Cognito](docs/decisions/0010-cognito.md): free at this scale, data in Sydney.
-- [Chromium on Lambda](docs/decisions/0011-chromium-on-lambda.md): renders arbitrary template CSS.
-- [AWS CDK](docs/decisions/0012-aws-cdk.md): same language as the app.
-- [KMS signing](docs/decisions/0013-kms-signing.md): the private key never leaves KMS.
-- [Scope of v0.1](docs/decisions/0014-scope-of-v0-1.md): kids mode only, fewer trust boundaries.
+- [React and Vite SPA](docs/decisions/0008-react-vite-spa.md): no server rendering behind sign-in.
+- [HTTP API](docs/decisions/0009-http-api.md): tokens validated before Lambda runs.
+- [DynamoDB](docs/decisions/0010-dynamodb.md): small known access patterns, no resume delay.
+- [Cognito](docs/decisions/0011-cognito.md): free at this scale, data in Sydney.
+- [Chromium on Lambda](docs/decisions/0012-chromium-on-lambda.md): renders arbitrary template CSS.
+- [AWS CDK](docs/decisions/0013-aws-cdk.md): same language as the app.
+- [KMS signing](docs/decisions/0014-kms-signing.md): the private key never leaves KMS.
+- [Scope of v0.1](docs/decisions/0015-scope-of-v0-1.md): kids mode only, fewer trust boundaries.
 
 ## Licence
 

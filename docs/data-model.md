@@ -1,6 +1,6 @@
 # Data model
 
-One DynamoDB table, `certqr-<environment>-main`, with keys `PK` and `SK` and one global secondary index, `GSI1` (`GSI1PK`, `GSI1SK`). See [ADR 0009](decisions/0009-dynamodb.md) and `infra/lib/data-stack.ts`.
+One DynamoDB table, `certqr-<environment>-main`, with keys `PK` and `SK` and one global secondary index, `GSI1` (`GSI1PK`, `GSI1SK`). See [ADR 0010](decisions/0010-dynamodb.md) and `infra/lib/data-stack.ts`.
 
 ## Item types
 

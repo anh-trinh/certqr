@@ -28,7 +28,7 @@ QR-verified certificates for kids' coding classes. TypeScript on Node.js 24, pnp
 7. Read only the files the task names, plus files your plan justifies by name.
 8. Never paste full logs; summarise and point to the file in `.logs/`.
 9. Do not browse the web unless the task has a Verify step.
-10. Keep the `Assisted-by: Claude Code` trailer on every commit. Never name an AI in `Co-Authored-By`, `Signed-off-by` or the author field, and never change the git identity configuration.
+10. Keep the Assisted-by trailer that .claude/settings.json adds. Never name an AI tool in Co-Authored-By, Signed-off-by or the author field, and never change git identity or signing configuration.
 11. Everything in the repository is in English: British/Australian spelling, no em dashes.
 12. When a task has behaviour, write the failing test first.
 13. Use only fake names and synthetic data in code, tests and docs.
@@ -37,7 +37,7 @@ QR-verified certificates for kids' coding classes. TypeScript on Node.js 24, pnp
 
 - Conventional Commits 1.0.0: lowercase imperative subject, header of 72 characters or fewer, body that explains why and the options rejected, footer `Refs: #N`.
 - One logical change per commit, and every commit passes `pnpm check`.
-- Branch `<type>/<issue>-<slug>`. PR body: what, why, how it was tested, risks, AI assistance, `Closes #N`.
+- Branch `<type>/<issue>-<slug>`. PR body: what, why, how it was tested, risks, `Closes #N`.
 
 ## Model and effort
 
