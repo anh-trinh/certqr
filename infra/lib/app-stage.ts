@@ -1,5 +1,6 @@
 import { Stage } from "aws-cdk-lib";
 import type { Construct } from "constructs";
+import { ApiStack } from "./api-stack.ts";
 import { addDefaultTags } from "./app.ts";
 import { AuthStack } from "./auth-stack.ts";
 import { config, type DeployEnvironment } from "./config.ts";
@@ -14,6 +15,7 @@ export class AppStage extends Stage {
   readonly data: DataStack;
   readonly auth: AuthStack;
   readonly edge: EdgeStack;
+  readonly api: ApiStack;
 
   constructor(scope: Construct, id: string, props: AppStageProps) {
     super(scope, id, {
@@ -26,6 +28,12 @@ export class AppStage extends Stage {
     this.auth = new AuthStack(this, "CertqrAuth", {
       environment: props.environment,
       webUrl: this.edge.appUrl,
+    });
+    this.api = new ApiStack(this, "CertqrApi", {
+      environment: props.environment,
+      httpApiId: this.edge.httpApiId,
+      issuerUrl: this.auth.issuerUrl,
+      clientId: this.auth.clientId,
     });
   }
 }

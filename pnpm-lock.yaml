@@ -20,6 +20,9 @@ importers:
       dependency-cruiser:
         specifier: ^18.9.0
         version: 18.9.0
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(supports-color@7.2.0)
@@ -94,9 +97,6 @@ importers:
       aws-cdk:
         specifier: ^2.1149.0
         version: 2.1149.0
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
 
   services/api:
     dependencies:

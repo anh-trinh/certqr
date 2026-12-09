@@ -1,0 +1,78 @@
+import { fileURLToPath } from "node:url";
+import {
+  Duration,
+  RemovalPolicy,
+  Stack,
+  aws_apigatewayv2 as apigwv2,
+  aws_lambda as lambda,
+  aws_logs as logs,
+} from "aws-cdk-lib";
+import { HttpJwtAuthorizer } from "aws-cdk-lib/aws-apigatewayv2-authorizers";
+import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
+import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
+import type { Construct } from "constructs";
+import { config, type DeployEnvironment } from "./config.ts";
+
+export interface ApiStackProps {
+  environment: DeployEnvironment;
+  httpApiId: string;
+  issuerUrl: string;
+  clientId: string;
+}
+
+const API_ENTRY = fileURLToPath(
+  new URL("../../services/api/src/api.ts", import.meta.url),
+);
+
+// An ID token has no scope claim, so it fails this check at the gateway.
+const REQUIRED_SCOPES = ["openid"];
+
+export class ApiStack extends Stack {
+  constructor(scope: Construct, id: string, props: ApiStackProps) {
+    super(scope, id);
+    const { environment } = props;
+    const isProd = environment === "prod";
+    const { domainPrefix } = config.auth[environment];
+
+    const logGroup = new logs.LogGroup(this, "ApiLogs", {
+      retention: logs.RetentionDays.ONE_MONTH,
+      removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+    });
+    const handler = new NodejsFunction(this, "ApiFunction", {
+      entry: API_ENTRY,
+      runtime: lambda.Runtime.NODEJS_24_X,
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 512,
+      timeout: Duration.seconds(10),
+      logGroup,
+      environment: {
+        USER_INFO_URL: `https://${domainPrefix}.auth.${config.region}.amazoncognito.com/oauth2/userInfo`,
+      },
+    });
+
+    // Imported, so the authorizer is created in this stack: the API's own
+    // stack cannot depend on the user pool.
+    const httpApi = apigwv2.HttpApi.fromHttpApiAttributes(this, "Api", {
+      httpApiId: props.httpApiId,
+    });
+    const authorizer = new HttpJwtAuthorizer("Jwt", props.issuerUrl, {
+      jwtAudience: [props.clientId],
+      identitySource: ["$request.header.Authorization"],
+    });
+
+    // Every route goes through here, so none can skip the authorizer.
+    const addRoute = (
+      id: string,
+      method: apigwv2.HttpMethod,
+      path: string,
+    ): apigwv2.HttpRoute =>
+      new apigwv2.HttpRoute(this, id, {
+        httpApi,
+        routeKey: apigwv2.HttpRouteKey.with(path, method),
+        integration: new HttpLambdaIntegration(`${id}Integration`, handler),
+        authorizer,
+        authorizationScopes: REQUIRED_SCOPES,
+      });
+    addRoute("GetMe", apigwv2.HttpMethod.GET, "/api/me");
+  }
+}

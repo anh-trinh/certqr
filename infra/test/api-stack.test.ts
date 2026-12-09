@@ -1,0 +1,115 @@
+import { Match, Template } from "aws-cdk-lib/assertions";
+import { describe, expect, test } from "vitest";
+import { AppStage } from "../lib/app-stage.ts";
+import { createApp } from "../lib/app.ts";
+import {
+  config,
+  DEPLOY_ENVIRONMENTS,
+  type DeployEnvironment,
+} from "../lib/config.ts";
+
+// Bundling the function costs a second or two on top of the CDK cold start.
+const TIMEOUT_MS = 60_000;
+
+function stageFor(environment: DeployEnvironment) {
+  return new AppStage(createApp(), "Probe", { environment });
+}
+
+function only(template: Template, type: string) {
+  const found = Object.entries(template.findResources(type));
+  expect(found).toHaveLength(1);
+  const [logicalId, resource] = found[0]!;
+  return { logicalId, resource, properties: resource.Properties };
+}
+
+describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
+  const stage = stageFor(environment);
+  const api = Template.fromStack(stage.api);
+
+  test(
+    "puts the authorizer and the openid scope on every route in every stack",
+    () => {
+      const templates = [stage.data, stage.auth, stage.edge, stage.api].map(
+        (stack) => Template.fromStack(stack),
+      );
+      const routes = templates.flatMap((template) =>
+        Object.values(template.findResources("AWS::ApiGatewayV2::Route")),
+      );
+
+      // A check over zero routes would pass whatever the stacks do.
+      expect(routes.map((route) => route.Properties.RouteKey)).toEqual([
+        "GET /api/me",
+      ]);
+      for (const { Properties: route } of routes) {
+        expect(route.AuthorizationType).toBe("JWT");
+        expect(route.AuthorizerId).toBeDefined();
+        expect(route.AuthorizationScopes).toEqual(["openid"]);
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  test("accepts only access tokens for this pool and this client", () => {
+    const authorizer = only(api, "AWS::ApiGatewayV2::Authorizer").properties;
+
+    expect(authorizer.AuthorizerType).toBe("JWT");
+    expect(authorizer.IdentitySource).toEqual([
+      "$request.header.Authorization",
+    ]);
+    expect(authorizer.JwtConfiguration.Issuer).toBeDefined();
+    expect(JSON.stringify(authorizer.JwtConfiguration.Issuer)).toContain(
+      "cognito-idp.ap-southeast-2.amazonaws.com",
+    );
+    expect(authorizer.JwtConfiguration.Audience).toHaveLength(1);
+  });
+
+  test("runs the api function on Node.js 24 with arm64, 512 MB and 10 s", () => {
+    const fn = only(api, "AWS::Lambda::Function").properties;
+    const { domainPrefix } = config.auth[environment];
+
+    expect(fn).toMatchObject({
+      Runtime: "nodejs24.x",
+      Architectures: ["arm64"],
+      MemorySize: 512,
+      Timeout: 10,
+      Handler: "index.handler",
+      Environment: {
+        Variables: {
+          USER_INFO_URL: `https://${domainPrefix}.auth.ap-southeast-2.amazoncognito.com/oauth2/userInfo`,
+        },
+      },
+    });
+  });
+
+  test("keeps the function logs for 30 days in a group of its own", () => {
+    const group = only(api, "AWS::Logs::LogGroup");
+    const fn = only(api, "AWS::Lambda::Function").properties;
+
+    expect(group.properties.RetentionInDays).toBe(30);
+    expect(fn.LoggingConfig).toEqual({
+      LogGroup: { Ref: group.logicalId },
+    });
+  });
+
+  test("lets only this api call the function", () => {
+    api.hasResourceProperties("AWS::Lambda::Permission", {
+      Action: "lambda:InvokeFunction",
+      Principal: "apigateway.amazonaws.com",
+      SourceArn: Match.anyValue(),
+    });
+  });
+});
+
+test.each([
+  ["dev", "Delete"],
+  ["prod", "Retain"],
+] as const)(
+  "the %s api log group has removal policy %s",
+  (environment, policy) => {
+    const template = Template.fromStack(stageFor(environment).api);
+    const { resource } = only(template, "AWS::Logs::LogGroup");
+
+    expect(resource.DeletionPolicy).toBe(policy);
+  },
+  TIMEOUT_MS,
+);
