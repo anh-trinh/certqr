@@ -4,4 +4,6 @@ packages:
   - infra
   - packages/*
 minimumReleaseAge: 1440
-allowBuilds: {}
+allowBuilds:
+  # Its install script only checks the platform binary, which comes as an optional package.
+  esbuild: false

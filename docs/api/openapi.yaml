@@ -14,6 +14,23 @@ security:
   - bearerJwt: []
 
 paths:
+  /me:
+    get:
+      summary: Who am I
+      responses:
+        "200":
+          description: The caller, from the access token and the Cognito userInfo endpoint.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sub, email, emailVerified]
+                properties:
+                  sub: { type: string }
+                  email: { type: string }
+                  emailVerified: { type: boolean }
+        default: { $ref: "#/components/responses/Error" }
+
   /workspaces:
     get:
       summary: List my workspaces
@@ -266,11 +283,15 @@ components:
             pattern: "^https://scratch\\.mit\\.edu/projects/[0-9]+/?$"
     Error:
       type: object
-      required: [code, message, correlationId]
+      required: [error]
       properties:
-        code: { type: string }
-        message: { type: string }
-        correlationId: { type: string }
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            correlationId: { type: string }
 
   responses:
     Object:
@@ -300,6 +321,9 @@ components:
       description: >-
         400 invalid input, 401 no or expired token, 403 role not allowed, 404 not found or
         not a member, 409 conflict, 413 too large, 429 rate limited, 500 server error.
+        The API function sends this body. API Gateway answers a missing, invalid or expired
+        token (401), a missing scope (403) and an unknown route (404) before the function
+        runs, with its own body of the form {"message": "..."} and no correlation ID.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }

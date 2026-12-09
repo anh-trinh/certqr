@@ -15,6 +15,9 @@ export interface AuthStackProps {
 }
 
 export class AuthStack extends Stack {
+  readonly issuerUrl: string;
+  readonly clientId: string;
+
   constructor(scope: Construct, id: string, props: AuthStackProps) {
     super(scope, id);
     const { environment } = props;
@@ -84,10 +87,11 @@ export class AuthStack extends Stack {
       useCognitoProvidedValues: true,
     });
 
+    this.issuerUrl = `https://cognito-idp.${this.region}.amazonaws.com/${pool.userPoolId}`;
+    this.clientId = client.userPoolClientId;
+
     new CfnOutput(this, "UserPoolId", { value: pool.userPoolId });
-    new CfnOutput(this, "UserPoolClientId", { value: client.userPoolClientId });
-    new CfnOutput(this, "IssuerUrl", {
-      value: `https://cognito-idp.${this.region}.amazonaws.com/${pool.userPoolId}`,
-    });
+    new CfnOutput(this, "UserPoolClientId", { value: this.clientId });
+    new CfnOutput(this, "IssuerUrl", { value: this.issuerUrl });
   }
 }

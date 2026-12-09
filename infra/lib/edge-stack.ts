@@ -3,6 +3,7 @@ import {
   Duration,
   RemovalPolicy,
   Stack,
+  aws_apigatewayv2 as apigwv2,
   aws_cloudfront as cloudfront,
   aws_cloudfront_origins as origins,
   aws_s3 as s3,
@@ -10,8 +11,18 @@ import {
 import type { Construct } from "constructs";
 import { config, webBucketName, type DeployEnvironment } from "./config.ts";
 
+// A path with no file extension is a client route. CloudFront Functions JS 2.0.
+const SPA_ROUTING = `function handler(event) {
+  var request = event.request;
+  if (request.uri.split("/").pop().indexOf(".") === -1) {
+    request.uri = "/index.html";
+  }
+  return request;
+}`;
+
 export class EdgeStack extends Stack {
   readonly appUrl: string;
+  readonly httpApiId: string;
 
   constructor(scope: Construct, id: string, environment: DeployEnvironment) {
     super(scope, id);
@@ -25,6 +36,21 @@ export class EdgeStack extends Stack {
       removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
 
+    // No route yet: ApiStack adds them with the authorizer, because it needs
+    // the user pool and the pool needs this distribution's URL.
+    const httpApi = new apigwv2.HttpApi(this, "Api", {
+      apiName: `certqr-${environment}-api`,
+    });
+    this.httpApiId = httpApi.apiId;
+
+    const headers = securityHeaders(this, environment);
+    // Client routes have no object. Rewriting the request, rather than the
+    // 403 and 404 answers, leaves a missing file and an API error as they are.
+    const spaRouting = new cloudfront.Function(this, "SpaRouting", {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(SPA_ROUTING),
+    });
+
     const distribution = new cloudfront.Distribution(this, "Web", {
       defaultRootObject: "index.html",
       defaultBehavior: {
@@ -33,15 +59,29 @@ export class EdgeStack extends Stack {
           bucket as s3.IBucket,
         ),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        responseHeadersPolicy: securityHeaders(this, environment),
+        responseHeadersPolicy: headers,
+        functionAssociations: [
+          {
+            function: spaRouting,
+            eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
+          },
+        ],
       },
-      // Client routes have no object; a private bucket answers 403 for those.
-      // shortcut: applies to every behaviour, revisit when an API joins.
-      errorResponses: [403, 404].map((httpStatus) => ({
-        httpStatus,
-        responseHttpStatus: 200,
-        responsePagePath: "/index.html",
-      })),
+      additionalBehaviors: {
+        "/api/*": {
+          origin: new origins.HttpOrigin(
+            `${httpApi.apiId}.execute-api.${this.region}.amazonaws.com`,
+            { protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY },
+          ),
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+          allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+          // Passes Authorization on; the gateway checks it. Host stays the gateway's.
+          originRequestPolicy:
+            cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+          responseHeadersPolicy: headers,
+        },
+      },
     });
     this.appUrl = `https://${distribution.distributionDomainName}`;
 

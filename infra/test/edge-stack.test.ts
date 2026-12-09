@@ -1,4 +1,5 @@
 import { Match, Template } from "aws-cdk-lib/assertions";
+import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
 import { AppStage } from "../lib/app-stage.ts";
 import { createApp } from "../lib/app.ts";
@@ -87,17 +88,71 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s web delivery", (environment) => {
   });
 
   test("serves index.html for the root and for client routes", () => {
+    const fn = only(template, "AWS::CloudFront::Function");
+    const rewrite = runInNewContext(
+      `${fn.properties.FunctionCode}\nhandler`,
+    ) as (event: { request: { uri: string } }) => { uri: string };
+    const uriFor = (uri: string) => rewrite({ request: { uri } }).uri;
+
     expect(distribution().DefaultRootObject).toBe("index.html");
-    expect(distribution().CustomErrorResponses).toEqual(
-      [403, 404].map((code) => ({
-        ErrorCode: code,
-        ResponseCode: 200,
-        ResponsePagePath: "/index.html",
-      })),
-    );
+    expect(distribution().DefaultCacheBehavior.FunctionAssociations).toEqual([
+      {
+        EventType: "viewer-request",
+        FunctionARN: { "Fn::GetAtt": [fn.logicalId, "FunctionARN"] },
+      },
+    ]);
+    expect(
+      ["/", "/workspaces", "/workspaces/ws-1/classes"].map(uriFor),
+    ).toEqual(Array(3).fill("/index.html"));
+    expect(
+      ["/index.html", "/config.json", "/assets/app-3f9a.js"].map(uriFor),
+    ).toEqual(["/index.html", "/config.json", "/assets/app-3f9a.js"]);
     expect(distribution().DefaultCacheBehavior.ViewerProtocolPolicy).toBe(
       "redirect-to-https",
     );
+  });
+
+  test("does not turn a missing file or an API error into the app page", () => {
+    expect(distribution().CustomErrorResponses).toBeUndefined();
+  });
+
+  test("sends /api/* to the http api, uncached, with the caller's headers", () => {
+    const api = only(template, "AWS::ApiGatewayV2::Api");
+    const policy = only(template, "AWS::CloudFront::ResponseHeadersPolicy");
+    const [behaviour] = distribution().CacheBehaviors;
+    const origin = distribution().Origins.find(
+      (candidate: { Id: string }) => candidate.Id === behaviour.TargetOriginId,
+    );
+
+    expect(distribution().CacheBehaviors).toHaveLength(1);
+    expect(behaviour).toMatchObject({
+      PathPattern: "/api/*",
+      ViewerProtocolPolicy: "https-only",
+      // AWS managed: CachingDisabled and AllViewerExceptHostHeader.
+      CachePolicyId: "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+      OriginRequestPolicyId: "b689b0a8-53d0-40ab-baf2-68738e2966ac",
+      ResponseHeadersPolicyId: { Ref: policy.logicalId },
+    });
+    expect(behaviour.AllowedMethods).toEqual([
+      "GET",
+      "HEAD",
+      "OPTIONS",
+      "PUT",
+      "PATCH",
+      "POST",
+      "DELETE",
+    ]);
+    expect(origin.DomainName).toEqual({
+      "Fn::Join": [
+        "",
+        [{ Ref: api.logicalId }, ".execute-api.ap-southeast-2.amazonaws.com"],
+      ],
+    });
+    expect(origin.CustomOriginConfig.OriginProtocolPolicy).toBe("https-only");
+  });
+
+  test("starts the api with no route, so nothing is open before the authorizer", () => {
+    expect(template.findResources("AWS::ApiGatewayV2::Route")).toEqual({});
   });
 
   test("sends the security headers on every response", () => {

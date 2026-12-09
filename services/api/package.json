@@ -1,5 +1,11 @@
 {
   "name": "@certqr/api",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@aws-lambda-powertools/logger": "^2.37.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.164"
+  }
 }

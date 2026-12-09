@@ -9,9 +9,18 @@ const entry = fileURLToPath(new URL("../bin/certqr.ts", import.meta.url));
 // A cold start of Node with aws-cdk-lib can exceed the 5 s default.
 const TIMEOUT_MS = 30_000;
 
+// Bundling the API function writes a progress line to stderr and takes about
+// 5 s. The API stack test bundles it for real; here it would hide a warning.
+const SKIP_BUNDLING = JSON.stringify({ "aws:cdk:bundling-stacks": [] });
+
 function runApp(budgetEmail: string, env: Record<string, string> = {}) {
   return spawnSync(process.execPath, [entry], {
-    env: { ...process.env, ...env, BUDGET_EMAIL: budgetEmail },
+    env: {
+      ...process.env,
+      CDK_CONTEXT_JSON: SKIP_BUNDLING,
+      ...env,
+      BUDGET_EMAIL: budgetEmail,
+    },
     encoding: "utf8",
   });
 }
