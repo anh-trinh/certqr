@@ -53,6 +53,25 @@ paths:
         "201": { $ref: "#/components/responses/Created" }
         default: { $ref: "#/components/responses/Error" }
 
+  /workspaces/{workspaceId}:
+    parameters: [{ $ref: "#/components/parameters/WorkspaceId" }]
+    get:
+      summary: Read one workspace and my role in it
+      responses:
+        "200":
+          description: The workspace.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name, createdAt, role]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  createdAt: { type: string, format: date-time }
+                  role: { $ref: "#/components/schemas/Role" }
+        default: { $ref: "#/components/responses/Error" }
+
   /workspaces/{workspaceId}/members:
     parameters: [{ $ref: "#/components/parameters/WorkspaceId" }]
     get:
@@ -262,6 +281,9 @@ components:
       { name: classId, in: path, required: true, schema: { type: string } }
 
   schemas:
+    Role:
+      type: string
+      enum: [owner, editor, issuer, viewer]
     Rows:
       type: array
       minItems: 1

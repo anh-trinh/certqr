@@ -9,6 +9,8 @@ export const FAKE_BODY = '{"givenName":"Zed"}';
 interface EventOptions {
   sub?: string;
   headers?: Record<string, string>;
+  pathParameters?: Record<string, string>;
+  body?: string;
 }
 
 // Only the fields the adapter and routes read; the rest of the event is noise.
@@ -17,12 +19,15 @@ export function eventFor(
   {
     sub = "sub-123",
     headers = { authorization: FAKE_TOKEN },
+    pathParameters,
+    body = FAKE_BODY,
   }: EventOptions = {},
 ): APIGatewayProxyEventV2WithJWTAuthorizer {
   return {
     routeKey,
     headers,
-    body: FAKE_BODY,
+    pathParameters,
+    body,
     requestContext: {
       requestId: "req-abc",
       authorizer: { jwt: { claims: { sub }, scopes: ["openid"] } },
