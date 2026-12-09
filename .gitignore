@@ -10,3 +10,5 @@ cdk.out/
 CLAUDE.local.md
 .claude/settings.local.json
 .serena/
+# Local copy of the file the deploy writes; see config.example.json.
+apps/web/public/config.json

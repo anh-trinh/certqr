@@ -29,3 +29,8 @@ export const config = {
     },
   },
 } as const;
+
+// Fixed, so the deploy role's policy can name it before the bucket exists.
+export function webBucketName(environment: DeployEnvironment): string {
+  return `certqr-${environment}-web-${config.account}`;
+}

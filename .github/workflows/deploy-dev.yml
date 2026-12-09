@@ -33,13 +33,32 @@ jobs:
         with:
           node-version: 24
       - run: pnpm install --frozen-lockfile
+      # Built before the AWS credentials are loaded. This is not isolation:
+      # with id-token: write, any step in the job can request its own.
+      - run: pnpm --filter web build
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ap-southeast-2
-      - run: pnpm --filter infra exec cdk deploy "Dev/*" --require-approval never
+      - run: pnpm --filter infra exec cdk deploy "Dev/*" --require-approval never --outputs-file "$RUNNER_TEMP/outputs.json"
         env:
           # The app needs a value to synthesise CertqrFoundation, which
           # "Dev/*" never deploys.
           BUDGET_EMAIL: unused@example.invalid
+      - name: Write the web app config
+        id: web
+        run: node infra/scripts/web-config.mjs "$RUNNER_TEMP/outputs.json" apps/web/dist/config.json >> "$GITHUB_OUTPUT"
+      - name: Publish the web app
+        env:
+          BUCKET: ${{ steps.web.outputs.bucket }}
+          DISTRIBUTION: ${{ steps.web.outputs.distribution }}
+        # index.html goes last, so it never points at an asset not yet there.
+        # Old assets stay, for pages that are still open.
+        run: |
+          aws s3 sync apps/web/dist "s3://$BUCKET" \
+            --exclude index.html --exclude "config*.json" \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 cp apps/web/dist/config.json "s3://$BUCKET/config.json" --cache-control no-cache
+          aws s3 cp apps/web/dist/index.html "s3://$BUCKET/index.html" --cache-control no-cache
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths /index.html /config.json
       - run: pnpm --filter infra exec node scripts/smoke-dev.mjs

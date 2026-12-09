@@ -5,7 +5,7 @@ import {
   aws_iam as iam,
 } from "aws-cdk-lib";
 import type { Construct } from "constructs";
-import { config, DEPLOY_ENVIRONMENTS } from "./config.ts";
+import { config, DEPLOY_ENVIRONMENTS, webBucketName } from "./config.ts";
 
 const GITHUB_ISSUER = "token.actions.githubusercontent.com";
 const MONTHLY_BUDGET_USD = 10;
@@ -124,6 +124,37 @@ function addGithubDeployRole(scope: Construct): void {
       resources: [
         `arn:aws:dynamodb:${config.region}:${config.account}:table/certqr-dev-*`,
       ],
+    }),
+  );
+  addDevWebPublishing(role);
+}
+
+// The dev workflow uploads the web app after cdk deploy.
+function addDevWebPublishing(role: iam.Role): void {
+  const bucket = `arn:aws:s3:::${webBucketName("dev")}`;
+  role.addToPolicy(
+    new iam.PolicyStatement({
+      actions: ["s3:ListBucket"],
+      resources: [bucket],
+    }),
+  );
+  role.addToPolicy(
+    new iam.PolicyStatement({
+      actions: ["s3:PutObject"],
+      resources: [`${bucket}/*`],
+    }),
+  );
+  // The distribution ID is unknown here, so the default tags select it.
+  role.addToPolicy(
+    new iam.PolicyStatement({
+      actions: ["cloudfront:CreateInvalidation"],
+      resources: [`arn:aws:cloudfront::${config.account}:distribution/*`],
+      conditions: {
+        StringEquals: {
+          "aws:ResourceTag/project": "certqr",
+          "aws:ResourceTag/environment": "dev",
+        },
+      },
     }),
   );
 }
