@@ -52,8 +52,13 @@ const INTERNAL: ErrorResponse = {
   message: "Something went wrong.",
 };
 
+// Called outside the try, so it must not throw: a route added without the
+// authorizer has no jwt object, and the request should still get our 500 body.
 function subOf(event: ApiEvent): string | undefined {
-  const sub = event.requestContext.authorizer.jwt.claims["sub"];
+  const { authorizer } = event.requestContext as {
+    authorizer?: { jwt?: { claims?: Record<string, unknown> } };
+  };
+  const sub = authorizer?.jwt?.claims?.["sub"];
   return typeof sub === "string" ? sub : undefined;
 }
 

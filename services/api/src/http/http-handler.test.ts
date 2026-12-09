@@ -129,6 +129,27 @@ describe("request log", () => {
     expect(text).not.toContain("Zed");
   });
 
+  test("still answers and logs when the event has no authorizer", async () => {
+    const event = eventFor("GET /api/thing");
+    const unguarded = {
+      ...event,
+      requestContext: { ...event.requestContext, authorizer: undefined },
+    } as unknown as typeof event;
+    const handler = httpHandler(
+      () => Promise.resolve({ ok: true }),
+      createLogger(),
+    );
+
+    const result = await handler(unguarded, fakeContext);
+
+    expect(result).toMatchObject({ statusCode: 200 });
+    expect(JSON.parse(lines[0] ?? "")).toMatchObject({
+      status: 200,
+      correlationId: "req-abc",
+    });
+    expect(JSON.parse(lines[0] ?? "")).not.toHaveProperty("sub");
+  });
+
   test("names only the class of an unknown error", async () => {
     await run(() => Promise.reject(new RangeError(SECRET_MESSAGE)));
 
