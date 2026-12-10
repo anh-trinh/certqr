@@ -5,6 +5,10 @@ export const ROLES = ["owner", "editor", "issuer", "viewer"] as const;
 // Estimates from the API draft that bound abuse, not measurements.
 export const MAX_OWNED_WORKSPACES = 5;
 const MAX_NAME_LENGTH = 100;
+// The name is shown publicly as the issuer, so it must not break the line or
+// reorder the text around it. Joiners stay: emoji and some scripts need them.
+const REORDERS_OR_BREAKS = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u;
+const INVISIBLE = /[\s\p{Default_Ignorable_Code_Point}]/gu;
 
 export type Role = (typeof ROLES)[number];
 
@@ -30,8 +34,12 @@ export function parseNewWorkspace(input: unknown): Pick<Workspace, "name"> {
     throw new DomainError("invalid");
   }
   // Counted in characters, as the API draft does, not in UTF-16 units.
-  if (name.trim() === "" || [...name].length > MAX_NAME_LENGTH) {
+  if (
+    [...name].length > MAX_NAME_LENGTH ||
+    REORDERS_OR_BREAKS.test(name) ||
+    name.replace(INVISIBLE, "") === ""
+  ) {
     throw new DomainError("invalid");
   }
-  return { name };
+  return { name: name.trim() };
 }

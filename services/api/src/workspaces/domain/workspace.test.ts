@@ -9,7 +9,18 @@ describe("new workspace input", () => {
     },
   );
 
+  test("stores the name without surrounding spaces", () => {
+    expect(parseNewWorkspace({ name: "  Robot Club  " })).toEqual({
+      name: "Robot Club",
+    });
+  });
+
   test.each<[string, unknown]>([
+    ["a newline in the name", { name: "Robot\nClub" }],
+    ["a line separator in the name", { name: "Robot\u2028Club" }],
+    ["a right-to-left override", { name: "Robot \u202EbulC" }],
+    ["only zero-width characters", { name: "\u200B\u200D" }],
+    ["only a blank filler letter", { name: "\u3164" }],
     ["no body", null],
     ["text", "Robot Club"],
     ["a list", ["Robot Club"]],

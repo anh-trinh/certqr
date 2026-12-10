@@ -57,6 +57,8 @@ paths:
       summary: Create a workspace (at most 5 owned per user, estimate)
       description: >-
         The caller becomes the owner. A caller who already owns the most allowed gets 409.
+        The name is stored trimmed. A name with no visible character, or with a control,
+        line break or bidirectional control character, gets 400.
       requestBody:
         required: true
         content:
