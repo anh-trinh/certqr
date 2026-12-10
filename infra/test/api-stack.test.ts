@@ -37,8 +37,12 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       );
 
       // A check over zero routes would pass whatever the stacks do.
-      expect(routes.map((route) => route.Properties.RouteKey)).toEqual([
+      expect(routes.map((route) => route.Properties.RouteKey).sort()).toEqual([
         "GET /api/me",
+        "GET /api/workspaces",
+        "GET /api/workspaces/{workspaceId}",
+        "GET /api/workspaces/{workspaceId}/members",
+        "POST /api/workspaces",
       ]);
       for (const { Properties: route } of routes) {
         expect(route.AuthorizationType).toBe("JWT");
@@ -75,10 +79,34 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       Handler: "index.handler",
       Environment: {
         Variables: {
+          TABLE_NAME: `certqr-${environment}-main`,
           USER_INFO_URL: `https://${domainPrefix}.auth.ap-southeast-2.amazoncognito.com/oauth2/userInfo`,
         },
       },
     });
+  });
+
+  test("grants only the table actions the api uses, and no scan", () => {
+    const policy = only(api, "AWS::IAM::Policy").properties;
+    const statements = policy.PolicyDocument.Statement as {
+      Action: string | string[];
+      Resource: unknown;
+    }[];
+
+    expect(statements.map((statement) => statement.Action)).toEqual([
+      [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "dynamodb:UpdateItem",
+      ],
+      "dynamodb:Query",
+    ]);
+    const [table, index] = statements.map((statement) =>
+      JSON.stringify(statement.Resource),
+    );
+    expect(table).toContain(`:table/certqr-${environment}-main"`);
+    expect(index).toContain(`:table/certqr-${environment}-main/index/GSI1"`);
   });
 
   test("keeps the function logs for 30 days in a group of its own", () => {

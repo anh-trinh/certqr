@@ -8,6 +8,7 @@ One DynamoDB table, `certqr-<environment>-main`, with keys `PK` and `SK` and one
 | ------------------ | -------------------- | ----------------- | ------------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | Workspace          | `WS#<ws>`            | `META`            |              |                             | name, createdAt                                                                                                        |
 | Membership         | `WS#<ws>`            | `MEMBER#<sub>`    | `USER#<sub>` | `WS#<ws>`                   | role, email                                                                                                            |
+| Owned count        | `USER#<sub>`         | `OWNED`           |              |                             | owned (number of workspaces the user created)                                                                          |
 | Invite             | `INVITE#<tokenHash>` | `META`            | `WS#<ws>`    | `INVITE#<expiresAt>#<hash>` | email, role, expiresAt (TTL)                                                                                           |
 | Template version   | `WS#<ws>`            | `TPL#<tpl>#V#<n>` |              |                             | S3 key, content hash; `<n>` is zero padded                                                                             |
 | Class              | `WS#<ws>`            | `CLASS#<class>`   |              |                             | class name, status (`active`, `deleting`), consent flag, who consented and when                                        |
@@ -27,7 +28,8 @@ Every signed-in request first reads the membership item (`PK = WS#<ws>`, `SK = M
 | Story | Pattern                     | Key condition                                                                                        | Index |
 | ----- | --------------------------- | ---------------------------------------------------------------------------------------------------- | ----- |
 | US-01 | List my workspaces          | `GSI1PK = USER#<sub>`                                                                                | GSI1  |
-| US-02 | Create workspace and owner  | transaction: put `META` and `MEMBER#<sub>`                                                           | table |
+| US-02 | Create workspace and owner  | transaction: put `META` and `MEMBER#<sub>`, add 1 to `OWNED` while it is below 5                     | table |
+| US-02 | Read one workspace          | get `WS#<ws>` / `META`                                                                               | table |
 | US-02 | List members                | `PK = WS#<ws>`, `begins_with(SK, MEMBER#)`                                                           | table |
 | US-02 | List pending invites        | `GSI1PK = WS#<ws>`, `begins_with(GSI1SK, INVITE#)`                                                   | GSI1  |
 | US-02 | Accept invite               | get `INVITE#<tokenHash>`, then transaction                                                           | table |

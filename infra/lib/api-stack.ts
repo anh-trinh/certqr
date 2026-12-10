@@ -4,6 +4,7 @@ import {
   RemovalPolicy,
   Stack,
   aws_apigatewayv2 as apigwv2,
+  aws_iam as iam,
   aws_lambda as lambda,
   aws_logs as logs,
 } from "aws-cdk-lib";
@@ -12,6 +13,7 @@ import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
 import type { Construct } from "constructs";
 import { config, type DeployEnvironment } from "./config.ts";
+import { tableNameFor } from "./data-stack.ts";
 
 export interface ApiStackProps {
   environment: DeployEnvironment;
@@ -33,6 +35,7 @@ export class ApiStack extends Stack {
     const { environment } = props;
     const isProd = environment === "prod";
     const { domainPrefix } = config.auth[environment];
+    const tableName = tableNameFor(environment);
 
     const logGroup = new logs.LogGroup(this, "ApiLogs", {
       retention: logs.RetentionDays.ONE_MONTH,
@@ -46,9 +49,34 @@ export class ApiStack extends Stack {
       timeout: Duration.seconds(10),
       logGroup,
       environment: {
+        TABLE_NAME: tableName,
         USER_INFO_URL: `https://${domainPrefix}.auth.${config.region}.amazoncognito.com/oauth2/userInfo`,
       },
     });
+
+    // Written out, not grantReadWriteData: no Scan, Delete or batch actions.
+    const tableArn = this.formatArn({
+      service: "dynamodb",
+      resource: "table",
+      resourceName: tableName,
+    });
+    handler.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: [
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:Query",
+          "dynamodb:UpdateItem",
+        ],
+        resources: [tableArn],
+      }),
+    );
+    handler.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["dynamodb:Query"],
+        resources: [`${tableArn}/index/GSI1`],
+      }),
+    );
 
     // Imported, so the authorizer is created in this stack: the API's own
     // stack cannot depend on the user pool.
@@ -73,6 +101,11 @@ export class ApiStack extends Stack {
         authorizer,
         authorizationScopes: REQUIRED_SCOPES,
       });
-    addRoute("GetMe", apigwv2.HttpMethod.GET, "/api/me");
+    const { GET, POST } = apigwv2.HttpMethod;
+    addRoute("GetMe", GET, "/api/me");
+    addRoute("CreateWorkspace", POST, "/api/workspaces");
+    addRoute("ListWorkspaces", GET, "/api/workspaces");
+    addRoute("GetWorkspace", GET, "/api/workspaces/{workspaceId}");
+    addRoute("ListMembers", GET, "/api/workspaces/{workspaceId}/members");
   }
 }

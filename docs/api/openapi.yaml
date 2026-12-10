@@ -35,10 +35,28 @@ paths:
     get:
       summary: List my workspaces
       responses:
-        "200": { $ref: "#/components/responses/List" }
+        "200":
+          description: The workspaces the caller is a member of.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, role]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        role: { $ref: "#/components/schemas/Role" }
         default: { $ref: "#/components/responses/Error" }
     post:
       summary: Create a workspace (at most 5 owned per user, estimate)
+      description: >-
+        The caller becomes the owner. A caller who already owns the most allowed gets 409.
       requestBody:
         required: true
         content:
@@ -77,7 +95,23 @@ paths:
     get:
       summary: List members
       responses:
-        "200": { $ref: "#/components/responses/List" }
+        "200":
+          description: Everyone in the workspace.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [sub, email, role]
+                      properties:
+                        sub: { type: string }
+                        email: { type: string }
+                        role: { $ref: "#/components/schemas/Role" }
         default: { $ref: "#/components/responses/Error" }
 
   /workspaces/{workspaceId}/invites:
