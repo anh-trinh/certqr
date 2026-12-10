@@ -9,7 +9,7 @@ One DynamoDB table, `certqr-<environment>-main`, with keys `PK` and `SK` and one
 | Workspace          | `WS#<ws>`            | `META`            |              |                             | name, createdAt                                                                                                        |
 | Membership         | `WS#<ws>`            | `MEMBER#<sub>`    | `USER#<sub>` | `WS#<ws>`                   | role, email                                                                                                            |
 | Owned count        | `USER#<sub>`         | `OWNED`           |              |                             | owned (number of workspaces the user created)                                                                          |
-| Invite             | `INVITE#<tokenHash>` | `META`            | `WS#<ws>`    | `INVITE#<expiresAt>#<hash>` | email, role, expiresAt (TTL)                                                                                           |
+| Invite             | `INVITE#<tokenHash>` | `META`            | `WS#<ws>`    | `INVITE#<expiresAt>#<hash>` | workspaceId, email, role, expiresAt (epoch seconds, TTL), usedAt, revokedAt                                            |
 | Template version   | `WS#<ws>`            | `TPL#<tpl>#V#<n>` |              |                             | S3 key, content hash; `<n>` is zero padded                                                                             |
 | Class              | `WS#<ws>`            | `CLASS#<class>`   |              |                             | class name, status (`active`, `deleting`), consent flag, who consented and when                                        |
 | Certificate        | `CLASS#<class>`      | `CERT#<cert>`     |              |                             | given name, family name, Scratch link and username, status (`pending`, `issued`, `revoked`, `removed`), issuedAt, hash |
@@ -18,6 +18,8 @@ One DynamoDB table, `certqr-<environment>-main`, with keys `PK` and `SK` and one
 | Idempotency key    | `WS#<ws>`            | `IDEM#<key>`      |              |                             | job ID, request hash, expiresAt (TTL)                                                                                  |
 | Issue row          | `JOB#<job>`          | `ROW#<n>`         |              |                             | certificate ID (TTL)                                                                                                   |
 | Render task        | `JOB#<job>`          | `CERT#<cert>`     |              |                             | state, attempts, startedAt, finishedAt (TTL)                                                                           |
+
+An invite is pending while it has `GSI1PK`: accepting or revoking it removes both index keys. DynamoDB deletes it some time after `expiresAt`, so reads check the time as well.
 
 Library templates ship as files in the templates bucket and have no item.
 
@@ -33,6 +35,7 @@ Every signed-in request first reads the membership item (`PK = WS#<ws>`, `SK = M
 | US-02 | List members                | `PK = WS#<ws>`, `begins_with(SK, MEMBER#)`                                                           | table |
 | US-02 | List pending invites        | `GSI1PK = WS#<ws>`, `begins_with(GSI1SK, INVITE#)`                                                   | GSI1  |
 | US-02 | Accept invite               | get `INVITE#<tokenHash>`, then transaction                                                           | table |
+| US-02 | Revoke invite               | update `INVITE#<tokenHash>` while it is pending and belongs to `<ws>`                                | table |
 | US-03 | List templates and versions | `PK = WS#<ws>`, `begins_with(SK, TPL#)`                                                              | table |
 | US-04 | Save an immutable version   | put with `attribute_not_exists(PK)`                                                                  | table |
 | US-05 | Check pasted rows           | no stored data; rows are checked and returned                                                        | none  |

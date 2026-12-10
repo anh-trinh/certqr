@@ -3,7 +3,10 @@ import { httpHandler } from "../http/http-handler.ts";
 import { createLogger } from "../http/logger.ts";
 import { router } from "../http/router.ts";
 import { eventFor, fakeContext } from "../http/test-events.ts";
-import type { WorkspaceRepository } from "./domain/repository.ts";
+import type {
+  InviteRepository,
+  WorkspaceRepository,
+} from "./domain/repository.ts";
 import type { Membership, Workspace } from "./domain/workspace.ts";
 import { workspaceRoutes } from "./routes.ts";
 
@@ -69,11 +72,23 @@ function inMemory() {
   } satisfies WorkspaceRepository;
 }
 
+function noInvites() {
+  return {
+    create: vi.fn(),
+    find: vi.fn(),
+    listPending: vi.fn(),
+    revoke: vi.fn(),
+    accept: vi.fn(),
+  } satisfies InviteRepository;
+}
+
 function setup() {
   const repository = inMemory();
+  const invites = noInvites();
   const logger = createLogger();
   const routes = workspaceRoutes({
     repository,
+    invites,
     me: () =>
       Promise.resolve({
         sub: "sub-alice",
@@ -82,7 +97,9 @@ function setup() {
       }),
     logger,
     newId: () => NEW_ID,
+    newToken: () => "unused",
     now: () => new Date(CREATED_AT),
+    appUrl: "https://app.example.test",
   });
   const handler = httpHandler(router(routes), logger);
 
@@ -103,12 +120,15 @@ function setup() {
     };
   }
 
-  return { repository, routes, call };
+  return { repository, invites, routes, call };
 }
 
 const WORKSPACE_ROUTES = [
   "GET /api/workspaces/{workspaceId}",
   "GET /api/workspaces/{workspaceId}/members",
+  "POST /api/workspaces/{workspaceId}/invites",
+  "GET /api/workspaces/{workspaceId}/invites",
+  "DELETE /api/workspaces/{workspaceId}/invites/{inviteId}",
 ];
 
 describe("another tenant", () => {
@@ -123,7 +143,7 @@ describe("another tenant", () => {
   test.each(WORKSPACE_ROUTES)(
     "%s answers 404, reads nothing of it and logs one denial",
     async (routeKey) => {
-      const { repository, call } = setup();
+      const { repository, invites, call } = setup();
 
       const { status, body } = await call(routeKey, {
         workspaceId: WORKSPACE_B,
@@ -133,6 +153,9 @@ describe("another tenant", () => {
       expect(JSON.stringify(body)).not.toMatch(/Club B|bob/);
       expect(repository.findWorkspace).not.toHaveBeenCalled();
       expect(repository.listMembers).not.toHaveBeenCalled();
+      for (const unused of Object.values(invites)) {
+        expect(unused).not.toHaveBeenCalled();
+      }
       expect(warnings).toHaveLength(1);
       expect(JSON.parse(warnings[0] ?? "")).toMatchObject({
         message: "access_denied",
