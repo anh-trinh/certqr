@@ -85,11 +85,11 @@ function createCommand(
   });
 }
 
-// A conflict on the count means the same user is creating twice at once.
-function isOwnedCountRefusal(error: unknown): boolean {
-  if (!(error instanceof TransactionCanceledException)) return false;
-  const code = error.CancellationReasons?.[OWNED_COUNT_INDEX]?.Code;
-  return code === "ConditionalCheckFailed" || code === "TransactionConflict";
+// Why the owned count cancelled the transaction, if it did.
+function ownedCountCode(error: unknown): string | undefined {
+  return error instanceof TransactionCanceledException
+    ? error.CancellationReasons?.[OWNED_COUNT_INDEX]?.Code
+    : undefined;
 }
 
 export function dynamoWorkspaces(
@@ -129,10 +129,22 @@ export function dynamoWorkspaces(
 
   return {
     async create(workspace, owner) {
+      const send = () => client.send(createCommand(table, workspace, owner));
       try {
-        await client.send(createCommand(table, workspace, owner));
+        // Busy means the same user is creating twice at once, not that the
+        // limit is reached, so try once more.
+        await send().catch((error: unknown) => {
+          if (ownedCountCode(error) !== "TransactionConflict") throw error;
+          return send();
+        });
       } catch (error) {
-        if (isOwnedCountRefusal(error)) throw new DomainError("conflict");
+        const code = ownedCountCode(error);
+        if (
+          code === "ConditionalCheckFailed" ||
+          code === "TransactionConflict"
+        ) {
+          throw new DomainError("conflict");
+        }
         throw error;
       }
     },

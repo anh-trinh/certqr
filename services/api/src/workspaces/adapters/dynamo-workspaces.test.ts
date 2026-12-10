@@ -101,16 +101,34 @@ describe("create", () => {
     });
   });
 
-  test.each(["ConditionalCheckFailed", "TransactionConflict"])(
-    "reports a conflict when the owned count answers %s",
-    async (code) => {
-      const { repository } = setup(cancelled("None", "None", code));
+  const BUSY = () => cancelled("None", "None", "TransactionConflict");
 
-      await expect(repository.create(WORKSPACE, OWNER)).rejects.toMatchObject({
-        kind: "conflict",
-      });
-    },
-  );
+  test("reports a conflict, without retrying, at the owned limit", async () => {
+    const { repository, sent } = setup(
+      cancelled("None", "None", "ConditionalCheckFailed"),
+    );
+
+    await expect(repository.create(WORKSPACE, OWNER)).rejects.toMatchObject({
+      kind: "conflict",
+    });
+    expect(sent).toHaveLength(1);
+  });
+
+  test("tries once more when another create holds the owned count", async () => {
+    const { repository, sent } = setup(BUSY());
+
+    await expect(repository.create(WORKSPACE, OWNER)).resolves.toBeUndefined();
+    expect(sent).toHaveLength(2);
+  });
+
+  test("reports a conflict when the owned count is busy twice", async () => {
+    const { repository, sent } = setup(BUSY(), BUSY());
+
+    await expect(repository.create(WORKSPACE, OWNER)).rejects.toMatchObject({
+      kind: "conflict",
+    });
+    expect(sent).toHaveLength(2);
+  });
 
   test.each([
     ["another item", cancelled("ConditionalCheckFailed", "None", "None")],

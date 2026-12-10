@@ -10,15 +10,16 @@ import { workspaceRoutes } from "./workspaces/routes.ts";
 const table = process.env["TABLE_NAME"];
 if (!table) throw new Error("TABLE_NAME is not set");
 
-export const handler = httpHandler(
-  router({
-    "GET /api/me": getMe,
-    ...workspaceRoutes({
-      repository: dynamoWorkspaces(new DynamoDBClient({}), table),
-      me: getMe,
-      logger,
-      newId: randomUUID,
-      now: () => new Date(),
-    }),
+// Exported so the CDK test can compare these keys with the gateway's routes.
+export const routes = {
+  "GET /api/me": getMe,
+  ...workspaceRoutes({
+    repository: dynamoWorkspaces(new DynamoDBClient({}), table),
+    me: getMe,
+    logger,
+    newId: randomUUID,
+    now: () => new Date(),
   }),
-);
+};
+
+export const handler = httpHandler(router(routes));

@@ -1,5 +1,5 @@
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { AppStage } from "../lib/app-stage.ts";
 import { createApp } from "../lib/app.ts";
 import {
@@ -7,6 +7,11 @@ import {
   DEPLOY_ENVIRONMENTS,
   type DeployEnvironment,
 } from "../lib/config.ts";
+
+// The function refuses to load without a table name.
+vi.stubEnv("TABLE_NAME", "certqr-test-main");
+const { routes: handled } = await import("../../services/api/src/api.ts");
+vi.unstubAllEnvs();
 
 // Bundling the function costs a second or two on top of the CDK cold start.
 const TIMEOUT_MS = 60_000;
@@ -37,13 +42,16 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       );
 
       // A check over zero routes would pass whatever the stacks do.
-      expect(routes.map((route) => route.Properties.RouteKey).sort()).toEqual([
+      const deployed = routes.map((route) => route.Properties.RouteKey).sort();
+      expect(deployed).toEqual([
         "GET /api/me",
         "GET /api/workspaces",
         "GET /api/workspaces/{workspaceId}",
         "GET /api/workspaces/{workspaceId}/members",
         "POST /api/workspaces",
       ]);
+      // A key that differs between the two lists would answer 404 after deploy.
+      expect(Object.keys(handled).sort()).toEqual(deployed);
       for (const { Properties: route } of routes) {
         expect(route.AuthorizationType).toBe("JWT");
         expect(route.AuthorizerId).toBeDefined();
