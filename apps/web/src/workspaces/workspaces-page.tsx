@@ -1,3 +1,5 @@
+import { Masthead } from "../auth/masthead.tsx";
+
 interface WorkspacesPageProps {
   email: string | undefined;
   signOutFailed: boolean;
@@ -7,13 +9,7 @@ interface WorkspacesPageProps {
 export function WorkspacesPage(props: WorkspacesPageProps) {
   return (
     <>
-      <header className="masthead">
-        <span className="brand">CertQR</span>
-        <span className="account">{props.email}</span>
-        <button type="button" className="quiet" onClick={props.onSignOut}>
-          Sign out
-        </button>
-      </header>
+      <Masthead email={props.email} onSignOut={props.onSignOut} />
       <main className="page">
         {props.signOutFailed && (
           <p className="problem" role="alert">
