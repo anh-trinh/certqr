@@ -33,7 +33,7 @@ Every signed-in request first reads the membership item (`PK = WS#<ws>`, `SK = M
 | US-02 | Create workspace and owner  | transaction: put `META` and `MEMBER#<sub>`, add 1 to `OWNED` while it is below 5                     | table |
 | US-02 | Read one workspace          | get `WS#<ws>` / `META`                                                                               | table |
 | US-02 | List members                | `PK = WS#<ws>`, `begins_with(SK, MEMBER#)`                                                           | table |
-| US-02 | List pending invites        | `GSI1PK = WS#<ws>`, `begins_with(GSI1SK, INVITE#)`                                                   | GSI1  |
+| US-02 | List pending invites        | `GSI1PK = WS#<ws>`, `GSI1SK BETWEEN INVITE#<now+1> AND INVITE$` (unexpired only)                     | GSI1  |
 | US-02 | Accept invite               | get `INVITE#<tokenHash>`, then transaction                                                           | table |
 | US-02 | Revoke invite               | update `INVITE#<tokenHash>` while it is pending and belongs to `<ws>`                                | table |
 | US-03 | List templates and versions | `PK = WS#<ws>`, `begins_with(SK, TPL#)`                                                              | table |

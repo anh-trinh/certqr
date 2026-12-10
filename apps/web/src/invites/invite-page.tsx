@@ -1,7 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { Masthead } from "../auth/masthead.tsx";
-import { acceptInvite, forgetInvite, pendingInvite } from "./pending-invite.ts";
+import {
+  acceptInvite,
+  captureInvite,
+  forgetInvite,
+  pendingInvite,
+} from "./pending-invite.ts";
 
 interface InvitePageProps {
   email: string | undefined;
@@ -13,9 +18,20 @@ interface InvitePageProps {
 type Step = "ready" | "sending" | "accepted" | "refused" | "failed";
 
 export function InvitePage(props: InvitePageProps) {
-  const [token] = useState(pendingInvite);
+  const [token, setToken] = useState(pendingInvite);
   const [step, setStep] = useState<Step>("ready");
   const navigate = useNavigate();
+
+  // A second link opened here changes only the fragment: nothing reloads.
+  useEffect(() => {
+    function takeNewLink(): void {
+      captureInvite(window.location, window.history);
+      setToken(pendingInvite());
+      setStep("ready");
+    }
+    window.addEventListener("hashchange", takeNewLink);
+    return () => window.removeEventListener("hashchange", takeNewLink);
+  }, []);
 
   if (!token) return <Navigate to="/workspaces" replace />;
 
@@ -23,6 +39,8 @@ export function InvitePage(props: InvitePageProps) {
   async function accept(invite: string): Promise<void> {
     setStep("sending");
     const result = await acceptInvite(props.accessToken, invite);
+    // A newer link replaced this one: its state must stay.
+    if (pendingInvite() !== invite) return;
     if (result === "accepted") forgetInvite();
     setStep(result);
   }

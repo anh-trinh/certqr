@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import type { UserManager } from "oidc-client-ts";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -164,6 +170,49 @@ describe("the invite page", () => {
 
     expect(await heading("Your workspaces")).toBeDefined();
     expect(pendingInvite()).toBeNull();
+  });
+
+  // Only the fragment changes, so the page does not load again.
+  function openSecondLink(token: string) {
+    window.history.replaceState(null, "", `/invite#token=${token}`);
+    fireEvent(window, new HashChangeEvent("hashchange"));
+  }
+
+  test("takes a second link opened on the same page", async () => {
+    const fetch = answering(404, 204);
+    open("/invite", `#token=${TOKEN}`);
+    show(await signedIn());
+    await click("Accept invite");
+    await screen.findByRole("alert");
+
+    openSecondLink("second-fake-token");
+
+    expect(window.location.hash).toBe("");
+    await click("Accept invite");
+    await screen.findByRole("status");
+    expect(fetch).toHaveBeenLastCalledWith(
+      "/api/invites/accept",
+      expect.objectContaining({
+        body: JSON.stringify({ token: "second-fake-token" }),
+      }),
+    );
+  });
+
+  test("keeps a second link that arrives while the first is sending", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    open("/invite", `#token=${TOKEN}`);
+    show(await signedIn());
+    await click("Accept invite");
+
+    openSecondLink("second-fake-token");
+    await act(async () => answer(new Response(null, { status: 204 })));
+
+    expect(pendingInvite()).toBe("second-fake-token");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   test("goes to the workspaces when there is no invite", async () => {
