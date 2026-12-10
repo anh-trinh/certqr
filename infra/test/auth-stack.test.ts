@@ -8,6 +8,10 @@ import {
   type DeployEnvironment,
 } from "../lib/config.ts";
 
+// A new stage bundles the API function, about 1 s idle and over 4 s with the
+// whole suite running, too close to the 5 s default for a test that builds one.
+const TIMEOUT_MS = 30_000;
+
 function templateFor(environment: DeployEnvironment) {
   const stage = new AppStage(createApp(), "Probe", { environment });
   return Template.fromStack(stage.auth);
@@ -158,4 +162,5 @@ test.each([
     expect(pool.DeletionPolicy).toBe(policy);
     expect(pool.UpdateReplacePolicy).toBe(policy);
   },
+  TIMEOUT_MS,
 );
