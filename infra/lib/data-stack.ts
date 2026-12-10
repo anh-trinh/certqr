@@ -6,12 +6,17 @@ function stringKey(name: string): dynamodb.Attribute {
   return { name, type: dynamodb.AttributeType.STRING };
 }
 
+// A fixed name, so other stacks can point at the table without an export.
+export function tableNameFor(environment: DeployEnvironment): string {
+  return `certqr-${environment}-main`;
+}
+
 export class DataStack extends Stack {
   constructor(scope: Construct, id: string, environment: DeployEnvironment) {
     super(scope, id);
     const isProd = environment === "prod";
     new dynamodb.TableV2(this, "MainTable", {
-      tableName: `certqr-${environment}-main`,
+      tableName: tableNameFor(environment),
       partitionKey: stringKey("PK"),
       sortKey: stringKey("SK"),
       globalSecondaryIndexes: [

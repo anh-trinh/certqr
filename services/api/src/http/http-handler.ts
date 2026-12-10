@@ -10,6 +10,15 @@ import { logger as defaultLogger } from "./logger.ts";
 export type ApiEvent = APIGatewayProxyEventV2WithJWTAuthorizer;
 export type Route = (event: ApiEvent) => Promise<unknown>;
 
+// A route returns this to answer 201 instead of 200.
+export class Created {
+  readonly body: unknown;
+
+  constructor(body: unknown) {
+    this.body = body;
+  }
+}
+
 interface ErrorResponse {
   status: number;
   code: string;
@@ -80,6 +89,10 @@ export function httpHandler(
     let errorName: string | undefined;
     try {
       payload = await route(event);
+      if (payload instanceof Created) {
+        status = 201;
+        payload = payload.body;
+      }
     } catch (error) {
       const failure =
         error instanceof DomainError ? BY_KIND[error.kind] : INTERNAL;

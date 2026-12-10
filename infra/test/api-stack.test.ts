@@ -1,5 +1,5 @@
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { AppStage } from "../lib/app-stage.ts";
 import { createApp } from "../lib/app.ts";
 import {
@@ -7,6 +7,11 @@ import {
   DEPLOY_ENVIRONMENTS,
   type DeployEnvironment,
 } from "../lib/config.ts";
+
+// The function refuses to load without a table name.
+vi.stubEnv("TABLE_NAME", "certqr-test-main");
+const { routes: handled } = await import("../../services/api/src/api.ts");
+vi.unstubAllEnvs();
 
 // Bundling the function costs a second or two on top of the CDK cold start.
 const TIMEOUT_MS = 60_000;
@@ -37,9 +42,16 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       );
 
       // A check over zero routes would pass whatever the stacks do.
-      expect(routes.map((route) => route.Properties.RouteKey)).toEqual([
+      const deployed = routes.map((route) => route.Properties.RouteKey).sort();
+      expect(deployed).toEqual([
         "GET /api/me",
+        "GET /api/workspaces",
+        "GET /api/workspaces/{workspaceId}",
+        "GET /api/workspaces/{workspaceId}/members",
+        "POST /api/workspaces",
       ]);
+      // A key that differs between the two lists would answer 404 after deploy.
+      expect(Object.keys(handled).sort()).toEqual(deployed);
       for (const { Properties: route } of routes) {
         expect(route.AuthorizationType).toBe("JWT");
         expect(route.AuthorizerId).toBeDefined();
@@ -75,10 +87,34 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       Handler: "index.handler",
       Environment: {
         Variables: {
+          TABLE_NAME: `certqr-${environment}-main`,
           USER_INFO_URL: `https://${domainPrefix}.auth.ap-southeast-2.amazoncognito.com/oauth2/userInfo`,
         },
       },
     });
+  });
+
+  test("grants only the table actions the api uses, and no scan", () => {
+    const policy = only(api, "AWS::IAM::Policy").properties;
+    const statements = policy.PolicyDocument.Statement as {
+      Action: string | string[];
+      Resource: unknown;
+    }[];
+
+    expect(statements.map((statement) => statement.Action)).toEqual([
+      [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "dynamodb:UpdateItem",
+      ],
+      "dynamodb:Query",
+    ]);
+    const [table, index] = statements.map((statement) =>
+      JSON.stringify(statement.Resource),
+    );
+    expect(table).toContain(`:table/certqr-${environment}-main"`);
+    expect(index).toContain(`:table/certqr-${environment}-main/index/GSI1"`);
   });
 
   test("keeps the function logs for 30 days in a group of its own", () => {

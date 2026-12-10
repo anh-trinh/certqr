@@ -35,5 +35,7 @@ export class AppStage extends Stage {
       issuerUrl: this.auth.issuerUrl,
       clientId: this.auth.clientId,
     });
+    // The function names the table, so deploy the table first.
+    this.api.addStackDependency(this.data);
   }
 }
