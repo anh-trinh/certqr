@@ -38,6 +38,8 @@ export async function completeSignIn(
 
 export function signIn(manager: UserManager): Promise<void> {
   return manager.signinRedirect({
+    // Signing out keeps the Google session, so ask which account to use.
+    prompt: "select_account",
     extraQueryParams: { identity_provider: "Google" },
   });
 }

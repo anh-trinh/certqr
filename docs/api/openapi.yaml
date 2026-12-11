@@ -120,12 +120,34 @@ paths:
   /workspaces/{workspaceId}/invites:
     parameters: [{ $ref: "#/components/parameters/WorkspaceId" }]
     get:
-      summary: List pending invites
+      summary: List pending invites (owner only)
       responses:
-        "200": { $ref: "#/components/responses/List" }
+        "200":
+          description: Invites that are not used, revoked or expired.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, email, role, expiresAt]
+                      properties:
+                        id: { type: string }
+                        email: { type: string }
+                        role: { $ref: "#/components/schemas/Role" }
+                        expiresAt: { type: string, format: date-time }
         default: { $ref: "#/components/responses/Error" }
     post:
       summary: Invite by email (owner only; at most 20 pending, estimate)
+      description: >-
+        No email is sent: the owner copies the link, which is returned only here and
+        works once, for 7 days. Only its SHA-256 hash is stored, and that hash is the
+        invite ID. The address is printable ASCII and is stored in lower case. Past the
+        pending limit the answer is 409.
       requestBody:
         required: true
         content:
@@ -138,12 +160,34 @@ paths:
                 email: { type: string, format: email, maxLength: 254 }
                 role: { type: string, enum: [editor, issuer, viewer] }
       responses:
-        "201": { $ref: "#/components/responses/Created" }
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, link]
+                properties:
+                  id: { type: string }
+                  link: { type: string, format: uri }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/invites/{inviteId}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - { name: inviteId, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: Revoke a pending invite (owner only)
+      responses:
+        "204": { description: Revoked }
         default: { $ref: "#/components/responses/Error" }
 
   /invites/accept:
     post:
       summary: Accept an invite; the verified email must match
+      description: >-
+        An unknown, expired, used or revoked token, another email, an unverified
+        email and a caller who is already a member all get the same 404.
       requestBody:
         required: true
         content:

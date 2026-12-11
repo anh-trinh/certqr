@@ -56,6 +56,13 @@ describe.each(DEPLOY_ENVIRONMENTS)("the %s table", (environment) => {
     expect(properties.BillingMode).toBe("PAY_PER_REQUEST");
   });
 
+  test("deletes items once their expiresAt has passed", () => {
+    expect(properties.TimeToLiveSpecification).toEqual({
+      AttributeName: "expiresAt",
+      Enabled: true,
+    });
+  });
+
   test("keeps point-in-time recovery on", () => {
     expect(replica.PointInTimeRecoverySpecification).toEqual({
       PointInTimeRecoveryEnabled: true,

@@ -8,8 +8,9 @@ import {
   type DeployEnvironment,
 } from "../lib/config.ts";
 
-// The function refuses to load without a table name.
+// The function refuses to load without these.
 vi.stubEnv("TABLE_NAME", "certqr-test-main");
+vi.stubEnv("APP_URL", "https://app.example.test");
 const { routes: handled } = await import("../../services/api/src/api.ts");
 vi.unstubAllEnvs();
 
@@ -44,11 +45,15 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       // A check over zero routes would pass whatever the stacks do.
       const deployed = routes.map((route) => route.Properties.RouteKey).sort();
       expect(deployed).toEqual([
+        "DELETE /api/workspaces/{workspaceId}/invites/{inviteId}",
         "GET /api/me",
         "GET /api/workspaces",
         "GET /api/workspaces/{workspaceId}",
+        "GET /api/workspaces/{workspaceId}/invites",
         "GET /api/workspaces/{workspaceId}/members",
+        "POST /api/invites/accept",
         "POST /api/workspaces",
+        "POST /api/workspaces/{workspaceId}/invites",
       ]);
       // A key that differs between the two lists would answer 404 after deploy.
       expect(Object.keys(handled).sort()).toEqual(deployed);
@@ -88,6 +93,8 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       Environment: {
         Variables: {
           TABLE_NAME: `certqr-${environment}-main`,
+          // The distribution's address, imported from the edge stack.
+          APP_URL: expect.objectContaining({ "Fn::Join": expect.anything() }),
           USER_INFO_URL: `https://${domainPrefix}.auth.ap-southeast-2.amazoncognito.com/oauth2/userInfo`,
         },
       },

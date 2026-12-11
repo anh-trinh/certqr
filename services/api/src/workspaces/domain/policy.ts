@@ -11,6 +11,7 @@ const RULES = {
   "members:list": ROLES,
   "invites:list": OWNER,
   "invites:create": OWNER,
+  "invites:revoke": OWNER,
   "templates:list": ROLES,
   "templates:create": TEMPLATE_AUTHORS,
   "classes:list": ROLES,

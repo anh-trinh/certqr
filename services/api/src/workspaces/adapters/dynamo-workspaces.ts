@@ -1,9 +1,7 @@
 import {
   GetItemCommand,
-  QueryCommand,
   TransactionCanceledException,
   TransactWriteItemsCommand,
-  type AttributeValue,
   type DynamoDBClient,
   type QueryCommandInput,
 } from "@aws-sdk/client-dynamodb";
@@ -15,24 +13,17 @@ import {
   type Membership,
   type Workspace,
 } from "../domain/workspace.ts";
+import {
+  key,
+  membershipItem,
+  NEW_ITEM_ONLY,
+  queryAll,
+  text,
+  type Item,
+} from "./items.ts";
 
-// Keys and item types: docs/data-model.md.
-type Item = Record<string, AttributeValue>;
-
-const NEW_ITEM_ONLY = "attribute_not_exists(PK)";
 // Position of the owned count in the create transaction.
 const OWNED_COUNT_INDEX = 2;
-
-const key = (pk: string, sk: string): Item => ({
-  PK: { S: pk },
-  SK: { S: sk },
-});
-
-function text(item: Item, name: string): string {
-  const value = item[name]?.S;
-  if (value === undefined) throw new Error(`item has no ${name}`);
-  return value;
-}
 
 function toMembership(item: Item): Membership {
   const stored = text(item, "role");
@@ -49,8 +40,9 @@ function toMembership(item: Item): Membership {
 function createCommand(
   table: string,
   { id, name, createdAt }: Workspace,
-  { sub, email, role }: Membership,
+  owner: Membership,
 ): TransactWriteItemsCommand {
+  const { sub } = owner;
   const put = (item: Item) => ({
     Put: { TableName: table, Item: item, ConditionExpression: NEW_ITEM_ONLY },
   });
@@ -61,13 +53,7 @@ function createCommand(
         name: { S: name },
         createdAt: { S: createdAt },
       }),
-      put({
-        ...key(`WS#${id}`, `MEMBER#${sub}`),
-        GSI1PK: { S: `USER#${sub}` },
-        GSI1SK: { S: `WS#${id}` },
-        email: { S: email },
-        role: { S: role },
-      }),
+      put(membershipItem(owner)),
       {
         Update: {
           TableName: table,
@@ -111,20 +97,8 @@ export function dynamoWorkspaces(
   async function queryMemberships(
     input: Omit<QueryCommandInput, "TableName">,
   ): Promise<Membership[]> {
-    const found: Membership[] = [];
-    let start: Item | undefined;
-    do {
-      const page = await client.send(
-        new QueryCommand({
-          TableName: table,
-          ...input,
-          ExclusiveStartKey: start,
-        }),
-      );
-      found.push(...(page.Items ?? []).map(toMembership));
-      start = page.LastEvaluatedKey;
-    } while (start);
-    return found;
+    const items = await queryAll(client, { TableName: table, ...input });
+    return items.map(toMembership);
   }
 
   return {

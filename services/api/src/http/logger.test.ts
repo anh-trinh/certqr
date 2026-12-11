@@ -21,11 +21,19 @@ test("redacts listed keys at any depth, whatever their case", () => {
     Authorization: "Bearer eyJfake",
     nested: { email: "kid@example.test", givenName: "Zed", body: "raw" },
     refresh_token: "r-fake",
+    link: "https://app.example.test/invite#token=t-fake",
     safe: "visible",
   });
 
   const text = lines.join("\n");
-  for (const secret of ["eyJfake", "kid@example", "Zed", "raw", "r-fake"]) {
+  for (const secret of [
+    "eyJfake",
+    "kid@example",
+    "Zed",
+    "raw",
+    "r-fake",
+    "t-fake",
+  ]) {
     expect(text).not.toContain(secret);
   }
   expect(JSON.parse(text)).toMatchObject({
@@ -36,6 +44,7 @@ test("redacts listed keys at any depth, whatever their case", () => {
       body: "[redacted]",
     },
     refresh_token: "[redacted]",
+    link: "[redacted]",
     safe: "visible",
   });
 });

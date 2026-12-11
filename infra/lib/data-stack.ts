@@ -27,6 +27,7 @@ export class DataStack extends Stack {
         },
       ],
       billing: dynamodb.Billing.onDemand(),
+      timeToLiveAttribute: "expiresAt",
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
       deletionProtection: isProd,
       removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
