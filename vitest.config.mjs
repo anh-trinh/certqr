@@ -1,7 +1,9 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    // Worktrees are other checkouts. Relative to the root, so one still finds its own tests.
+    exclude: [...configDefaults.exclude, ".claude/worktrees/**"],
     coverage: {
       provider: "v8",
       include: [
