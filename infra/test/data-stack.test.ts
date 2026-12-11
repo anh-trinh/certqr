@@ -4,6 +4,10 @@ import { AppStage } from "../lib/app-stage.ts";
 import { createApp } from "../lib/app.ts";
 import { DEPLOY_ENVIRONMENTS, type DeployEnvironment } from "../lib/config.ts";
 
+// A new stage bundles the API function, about 1 s idle and over 4 s with the
+// whole suite running, too close to the 5 s default for a test that builds one.
+const TIMEOUT_MS = 30_000;
+
 function stageFor(environment: DeployEnvironment) {
   return new AppStage(createApp(), "Probe", { environment });
 }
@@ -89,13 +93,18 @@ test.each([
     expect(table.DeletionPolicy).toBe(policy);
     expect(table.UpdateReplacePolicy).toBe(policy);
   },
+  TIMEOUT_MS,
 );
 
-test("deploys to the configured account and region", () => {
-  const { data } = stageFor("dev");
+test(
+  "deploys to the configured account and region",
+  () => {
+    const { data } = stageFor("dev");
 
-  expect([data.account, data.region]).toEqual([
-    "778355769242",
-    "ap-southeast-2",
-  ]);
-});
+    expect([data.account, data.region]).toEqual([
+      "778355769242",
+      "ap-southeast-2",
+    ]);
+  },
+  TIMEOUT_MS,
+);
