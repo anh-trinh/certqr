@@ -1,3 +1,5 @@
+import type { Api } from "../api.ts";
+
 // An invite waits in sessionStorage, because signing in leaves the page. The
 // token alone opens nothing: only the invited, verified email can accept it.
 const KEY = "certqr.invite";
@@ -23,24 +25,11 @@ export function forgetInvite(): void {
 }
 
 export async function acceptInvite(
-  accessToken: string,
+  api: Api,
   token: string,
 ): Promise<"accepted" | "refused" | "failed"> {
-  try {
-    const response = await fetch("/api/invites/accept", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ token }),
-    });
-    if (response.status === 204) return "accepted";
-    // The API answers every refusal the same way.
-    if (response.status === 404) return "refused";
-    console.error("Accepting the invite failed", response.status);
-  } catch (error) {
-    console.error("Accepting the invite failed", error);
-  }
-  return "failed";
+  const { status } = await api("/invites/accept", { token });
+  if (status === 204) return "accepted";
+  // The API answers every refusal the same way.
+  return status === 404 ? "refused" : "failed";
 }

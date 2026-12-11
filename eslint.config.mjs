@@ -12,6 +12,8 @@ export default tseslint.config(
       "**/dist/**",
       ".handbook/**",
       ".logs/**",
+      "playwright-report/**",
+      "test-results/**",
     ],
   },
   js.configs.recommended,

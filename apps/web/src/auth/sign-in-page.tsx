@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 interface SignInPageProps {
   failed: boolean;
   signOutFailed: boolean;
@@ -6,6 +8,9 @@ interface SignInPageProps {
 
 export function SignInPage(props: SignInPageProps) {
   const { failed, signOutFailed, onSignIn } = props;
+  useEffect(() => {
+    document.title = "Sign in - CertQR";
+  }, []);
   return (
     <main className="sign-in">
       <section className="certificate" aria-labelledby="sign-in-title">

@@ -43,7 +43,7 @@ button:hover {
   border-color: var(--ink);
 }
 
-button:focus-visible {
+:is(a, button, input, select, h1):focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
@@ -113,5 +113,119 @@ button.quiet:hover {
 
 .page {
   max-width: 45rem;
+  margin: 0 auto;
   padding: 2.5rem 1.5rem;
+}
+
+h2 {
+  font-family: var(--display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 2.5rem 0 0.75rem;
+}
+
+a {
+  display: inline-block;
+  min-height: 1.5rem;
+  color: var(--seal);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  margin: 0 0 1rem;
+}
+
+.field label {
+  display: block;
+  font-weight: 600;
+}
+
+input,
+select {
+  box-sizing: border-box;
+  width: min(28rem, 100%);
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 0.25rem;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--alarm);
+}
+
+.field p {
+  margin: 0.25rem 0 0;
+}
+
+/* Workspaces and members read as a ruled register. */
+ul.register {
+  list-style: none;
+  padding: 0;
+  border-top: 4px double var(--ink);
+}
+
+.register li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem;
+  background: var(--paper);
+  border-bottom: 1px solid var(--ink);
+}
+
+table.register {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--paper);
+}
+
+.register caption {
+  text-align: left;
+  font-family: var(--display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  padding: 0.5rem 0;
+}
+
+.register th,
+.register td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.register thead th {
+  border-bottom: 4px double var(--ink);
+}
+
+/* The one thing handed over once gets the certificate frame. */
+.handover {
+  margin-top: 1.5rem;
+  padding: 2rem 1.75rem 1rem;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  outline: 4px double var(--ink);
+  outline-offset: -0.875rem;
+}
+
+.handover input {
+  width: 100%;
+}
+
+/* Room for the focus outline; roles never break mid-word on a phone. */
+.field label {
+  margin-bottom: 0.25rem;
+}
+
+table.register :is(th, td):last-child {
+  white-space: nowrap;
 }

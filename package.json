@@ -14,11 +14,14 @@
     "depcruise": "depcruise . --config .dependency-cruiser.cjs",
     "test": "vitest run --coverage",
     "test:fast": "vitest run",
+    "e2e": "playwright test",
     "check": "node tools/check.mjs",
     "check:fast": "node tools/check.mjs --fast"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^24.19.4",
     "@vitest/coverage-v8": "^5.1.2",
     "dependency-cruiser": "^18.9.0",
