@@ -5,11 +5,14 @@ import { BrowserRouter } from "react-router";
 import { App } from "./app.tsx";
 import { completeSignIn, userManagerSettings } from "./auth/user-manager.ts";
 import { loadConfig } from "./config.ts";
+import { captureInvite } from "./invites/pending-invite.ts";
 import "./styles.css";
 
 const root = createRoot(document.getElementById("root")!);
 
 try {
+  // Before sign-in can leave the page.
+  captureInvite(window.location, window.history);
   const config = await loadConfig();
   const manager = new UserManager(
     userManagerSettings(config, window.location.origin),

@@ -19,6 +19,9 @@ export class Created {
   }
 }
 
+// A route returns this to answer 204.
+export class NoContent {}
+
 interface ErrorResponse {
   status: number;
   code: string;
@@ -92,6 +95,8 @@ export function httpHandler(
       if (payload instanceof Created) {
         status = 201;
         payload = payload.body;
+      } else if (payload instanceof NoContent) {
+        status = 204;
       }
     } catch (error) {
       const failure =
@@ -119,6 +124,9 @@ export function httpHandler(
       ...(errorName === undefined ? {} : { errorName }),
     });
 
+    if (status === 204) {
+      return { statusCode: status, headers: { "cache-control": "no-store" } };
+    }
     return {
       statusCode: status,
       headers: {

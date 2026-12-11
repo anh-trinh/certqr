@@ -93,6 +93,8 @@ describe("signing in", () => {
     click("Sign in with Google");
 
     expect(redirect).toHaveBeenCalledWith({
+      // So a person refused an invite can pick another account.
+      prompt: "select_account",
       extraQueryParams: { identity_provider: "Google" },
     });
   });

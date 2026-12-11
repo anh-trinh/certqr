@@ -17,6 +17,8 @@ const REDACTED_KEYS = new Set([
   "familyname",
   "body",
   "stack",
+  // An invite link carries its token.
+  "link",
 ]);
 
 const REDACTED = "[redacted]";

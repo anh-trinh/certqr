@@ -20,6 +20,7 @@ export interface ApiStackProps {
   httpApiId: string;
   issuerUrl: string;
   clientId: string;
+  webUrl: string;
 }
 
 const API_ENTRY = fileURLToPath(
@@ -50,6 +51,7 @@ export class ApiStack extends Stack {
       logGroup,
       environment: {
         TABLE_NAME: tableName,
+        APP_URL: props.webUrl,
         USER_INFO_URL: `https://${domainPrefix}.auth.${config.region}.amazoncognito.com/oauth2/userInfo`,
       },
     });
@@ -101,11 +103,16 @@ export class ApiStack extends Stack {
         authorizer,
         authorizationScopes: REQUIRED_SCOPES,
       });
-    const { GET, POST } = apigwv2.HttpMethod;
+    const { DELETE, GET, POST } = apigwv2.HttpMethod;
     addRoute("GetMe", GET, "/api/me");
     addRoute("CreateWorkspace", POST, "/api/workspaces");
     addRoute("ListWorkspaces", GET, "/api/workspaces");
     addRoute("GetWorkspace", GET, "/api/workspaces/{workspaceId}");
     addRoute("ListMembers", GET, "/api/workspaces/{workspaceId}/members");
+    const invites = "/api/workspaces/{workspaceId}/invites";
+    addRoute("CreateInvite", POST, invites);
+    addRoute("ListInvites", GET, invites);
+    addRoute("RevokeInvite", DELETE, `${invites}/{inviteId}`);
+    addRoute("AcceptInvite", POST, "/api/invites/accept");
   }
 }

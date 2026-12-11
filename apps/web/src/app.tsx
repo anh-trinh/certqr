@@ -1,14 +1,23 @@
 import type { UserManager } from "oidc-client-ts";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { SignInPage } from "./auth/sign-in-page.tsx";
 import { useUser } from "./auth/use-user.ts";
 import { signIn, signOut } from "./auth/user-manager.ts";
+import { InvitePage } from "./invites/invite-page.tsx";
+import { pendingInvite } from "./invites/pending-invite.ts";
 import { WorkspacesPage } from "./workspaces/workspaces-page.tsx";
 
 interface AppProps {
   manager: UserManager;
   signInFailed: boolean;
+}
+
+// Signing in returns to the start page, so an invite resumes here. A component,
+// so storage is read when the route renders: App does not render again on
+// navigation, and a stale answer would bounce between the two pages for ever.
+function ResumeInvite({ children }: { children: ReactNode }) {
+  return pendingInvite() ? <Navigate to="/invite" replace /> : children;
 }
 
 export function App({ manager, signInFailed }: AppProps) {
@@ -46,14 +55,31 @@ export function App({ manager, signInFailed }: AppProps) {
         }
       />
       <Route
-        path="/workspaces"
+        path="/invite"
         element={
           user ? (
-            <WorkspacesPage
+            <InvitePage
               email={user.profile.email}
+              accessToken={user.access_token}
               signOutFailed={failed.signOut}
               onSignOut={() => leave("signOut", signOut(manager))}
             />
+          ) : (
+            <Navigate to="/sign-in" replace />
+          )
+        }
+      />
+      <Route
+        path="/workspaces"
+        element={
+          user ? (
+            <ResumeInvite>
+              <WorkspacesPage
+                email={user.profile.email}
+                signOutFailed={failed.signOut}
+                onSignOut={() => leave("signOut", signOut(manager))}
+              />
+            </ResumeInvite>
           ) : (
             <Navigate to="/sign-in" replace />
           )
