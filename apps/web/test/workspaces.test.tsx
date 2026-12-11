@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../src/app.tsx";
@@ -54,6 +60,7 @@ async function show(path = "/workspaces") {
       <App manager={manager} signInFailed={false} />
     </MemoryRouter>,
   );
+  return manager;
 }
 
 const heading = (name: string) => screen.findByRole("heading", { name });
@@ -144,6 +151,20 @@ describe("creating a workspace", () => {
 
     expectInvalid("Workspace name", message);
     expect(posts(fetch)).toHaveLength(0);
+  });
+
+  test("counts characters, not UTF-16 units, as the API does", async () => {
+    const fetch = detail({
+      "GET /api/workspaces": EMPTY,
+      "POST /api/workspaces": [[201, { id: "ws-1" }]],
+    });
+    await show();
+
+    await type("Workspace name", "😀".repeat(100));
+    await click("Create workspace");
+
+    await heading("Robot Club");
+    expect(posts(fetch)).toHaveLength(1);
   });
 
   test("sends the trimmed name and opens the new workspace", async () => {
@@ -293,6 +314,27 @@ describe("inviting", () => {
     await click("Copy link");
 
     expect(await screen.findByText(/copy it yourself/)).toBeDefined();
+  });
+
+  test("keeps the link when a reload after token renewal fails", async () => {
+    detail({ [INVITES]: CREATED });
+    const manager = await show("/workspaces/ws-1");
+    await invite();
+    await screen.findByLabelText("Invite link");
+    // Every read fails from now on, as in a short network drop.
+    const failing = vi.fn(() =>
+      Promise.resolve(new Response(null, { status: 500 })),
+    );
+    vi.stubGlobal("fetch", failing);
+
+    // What silent renewal does: the user changes, so every read repeats.
+    await act(() =>
+      manager.events.load(Object.assign(fakeUser(), { access_token: "new" })),
+    );
+
+    await vi.waitFor(() => expect(failing).toHaveBeenCalled());
+    expect(screen.getByLabelText("Invite link")).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   test.each<[Reply, string]>([

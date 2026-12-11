@@ -9,7 +9,8 @@ const readWorkspaces = (data: unknown) => listOf(data, "id", "name", "role");
 // The same limits as docs/api/openapi.yaml; the API stays the authority.
 function nameProblem(name: string): string {
   if (!name) return "Enter a name for the workspace.";
-  return name.length > 100 ? "Use 100 characters or fewer." : "";
+  // Characters, as the API counts them, not UTF-16 units.
+  return [...name].length > 100 ? "Use 100 characters or fewer." : "";
 }
 
 function CreateWorkspaceForm({ api }: { api: Api }) {

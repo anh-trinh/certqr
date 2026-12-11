@@ -73,8 +73,10 @@ export function useLoad<T>(
     void api(path).then(({ status, data }) => {
       if (stale) return;
       const value = status === 200 ? read(data) : null;
-      if (value !== null) setLoaded({ state: "ready", data: value });
-      else setLoaded({ state: status === 404 ? "missing" : "failed" });
+      if (value !== null) return setLoaded({ state: "ready", data: value });
+      if (status === 404) return setLoaded({ state: "missing" });
+      // A failed reload keeps what is shown, such as a link that appears once.
+      setLoaded((now) => (now.state === "ready" ? now : { state: "failed" }));
     });
     return () => {
       stale = true;
