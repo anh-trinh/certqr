@@ -8,13 +8,20 @@ import {
 } from "@testing-library/react";
 import type { UserManager } from "oidc-client-ts";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "../src/app.tsx";
 import { CONFIG, fakeUser, ORIGIN, testManager } from "./fixtures.ts";
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(new Response(JSON.stringify({ items: [] }))),
+  );
+});
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function show(manager: UserManager, path = "/workspaces", failed = false) {
