@@ -1,29 +1,22 @@
-import type { Logger } from "@aws-lambda-powertools/logger";
-import { Created, type ApiEvent, type Route } from "../http/http-handler.ts";
+import { Created, type Route } from "../http/http-handler.ts";
 import { jsonBody } from "../http/json-body.ts";
-import type { Me } from "../identity/me.ts";
 import { DomainError } from "../shared/domain/errors.ts";
 import { callerSub, workspaceGuard } from "./access.ts";
 import type { WorkspaceRepository } from "./domain/repository.ts";
 import { parseNewWorkspace } from "./domain/workspace.ts";
+import { inviteRoutes, type InviteDependencies } from "./invite-routes.ts";
 
-export interface WorkspaceDependencies {
+export interface WorkspaceDependencies extends InviteDependencies {
   repository: WorkspaceRepository;
-  me: (event: ApiEvent) => Promise<Me>;
-  logger: Logger;
   newId: () => string;
-  now: () => Date;
 }
 
 // A route with {workspaceId} calls the guard before it reads or writes. The
-// other two have no workspace yet and act only on the caller's own sub.
-export function workspaceRoutes({
-  repository,
-  me,
-  logger,
-  newId,
-  now,
-}: WorkspaceDependencies): Record<string, Route> {
+// others have no workspace yet and act only for the caller's own sub.
+export function workspaceRoutes(
+  dependencies: WorkspaceDependencies,
+): Record<string, Route> {
+  const { repository, me, logger, newId, now } = dependencies;
   const guard = workspaceGuard(repository, logger);
 
   const create: Route = async (event) => {
@@ -72,5 +65,6 @@ export function workspaceRoutes({
     "GET /api/workspaces": listMine,
     "GET /api/workspaces/{workspaceId}": readOne,
     "GET /api/workspaces/{workspaceId}/members": listMembers,
+    ...inviteRoutes(dependencies, guard),
   };
 }

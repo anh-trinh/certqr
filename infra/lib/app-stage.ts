@@ -34,6 +34,7 @@ export class AppStage extends Stage {
       httpApiId: this.edge.httpApiId,
       issuerUrl: this.auth.issuerUrl,
       clientId: this.auth.clientId,
+      webUrl: this.edge.appUrl,
     });
     // The function names the table, so deploy the table first.
     this.api.addStackDependency(this.data);

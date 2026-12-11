@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { DomainError, type DomainErrorKind } from "../shared/domain/errors.ts";
-import { httpHandler } from "./http-handler.ts";
+import { httpHandler, NoContent } from "./http-handler.ts";
 import { createLogger } from "./logger.ts";
 import { eventFor, fakeContext, FAKE_BODY, FAKE_TOKEN } from "./test-events.ts";
 
@@ -38,6 +38,15 @@ function parsed(result: Awaited<ReturnType<typeof run>>) {
     body: JSON.parse(result.body ?? "null") as unknown,
   };
 }
+
+test("answers 204 with no body for NoContent", async () => {
+  const result = await run(() => Promise.resolve(new NoContent()));
+
+  expect(result).toEqual({
+    statusCode: 204,
+    headers: { "cache-control": "no-store" },
+  });
+});
 
 describe("error mapping", () => {
   test.each<[DomainErrorKind, number, string]>([
