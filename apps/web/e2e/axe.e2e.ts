@@ -1,0 +1,131 @@
+import { AxeBuilder } from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { mockApp, type Reply } from "./mocks.ts";
+
+// wcag22aa turns on target-size, which axe leaves off by default.
+const TAGS = [
+  "wcag2a",
+  "wcag2aa",
+  "wcag21a",
+  "wcag21aa",
+  "wcag22aa",
+  "best-practice",
+];
+
+async function expectNoViolations(page: Page): Promise<void> {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(TAGS)
+    .analyze();
+  const found = violations.map(
+    ({ id, nodes }) => `${id}: ${nodes.map((node) => node.target).join(", ")}`,
+  );
+  expect(found).toEqual([]);
+}
+
+const click = (page: Page, name: string) =>
+  page.getByRole("button", { name }).click();
+
+// Signing in lands on the workspaces page, or on a waiting invite.
+async function signIn(
+  page: Page,
+  replies: Record<string, Reply | null> = {},
+  path = "/",
+): Promise<void> {
+  await mockApp(page, replies);
+  await page.goto(path);
+  await click(page, "Sign in with Google");
+}
+
+async function openWorkspace(
+  page: Page,
+  replies: Record<string, Reply | null> = {},
+): Promise<void> {
+  await signIn(page, replies);
+  await page.getByLabel("Workspace name").fill("Robot Club");
+  await click(page, "Create workspace");
+}
+
+const shows = (page: Page, text: string) =>
+  expect(page.getByText(text)).toBeVisible();
+
+test("sign-in page", async ({ page }) => {
+  await mockApp(page);
+  await page.goto("/");
+  await expect(page.getByRole("button")).toBeVisible();
+
+  await expectNoViolations(page);
+});
+
+test("workspaces: empty, invalid name, then one", async ({ page }) => {
+  await signIn(page);
+  await shows(page, "You do not have a workspace yet. Create one below.");
+  await expectNoViolations(page);
+
+  await click(page, "Create workspace");
+  await shows(page, "Enter a name for the workspace.");
+  await expectNoViolations(page);
+
+  await page.getByLabel("Workspace name").fill("Robot Club");
+  await click(page, "Create workspace");
+  await page.getByRole("link", { name: "All workspaces" }).click();
+  await expect(page.getByRole("link", { name: "Robot Club" })).toBeVisible();
+  await expectNoViolations(page);
+});
+
+test("workspaces: loading", async ({ page }) => {
+  await signIn(page, { "GET /api/workspaces": null });
+  await shows(page, "Loading your workspaces…");
+
+  await expectNoViolations(page);
+});
+
+test("workspaces: failed", async ({ page }) => {
+  await signIn(page, { "GET /api/workspaces": [500] });
+  await expect(page.getByRole("alert")).toBeVisible();
+
+  await expectNoViolations(page);
+});
+
+test("workspace: members, invalid email, then a link", async ({ page }) => {
+  await openWorkspace(page);
+  await expect(page.getByRole("table", { name: "Members" })).toBeVisible();
+  await expectNoViolations(page);
+
+  await click(page, "Create invite link");
+  await expect(page.getByLabel("Email address")).toBeFocused();
+  await expectNoViolations(page);
+
+  await page.getByLabel("Email address").fill("new.person@example.test");
+  await click(page, "Create invite link");
+  await expect(page.getByLabel("Invite link")).toBeVisible();
+  await expectNoViolations(page);
+});
+
+test("workspace: not available", async ({ page }) => {
+  await openWorkspace(page, { "GET /api/workspaces/ws-1": [404] });
+  await shows(page, "This workspace is not available.");
+
+  await expectNoViolations(page);
+});
+
+const INVITE = "/invite#token=fake-invite-token";
+
+test("invite: ready, then accepted", async ({ page }) => {
+  await signIn(page, {}, INVITE);
+  await expect(
+    page.getByRole("button", { name: "Accept invite" }),
+  ).toBeVisible();
+  await expectNoViolations(page);
+
+  await click(page, "Accept invite");
+  await shows(page, "You joined the workspace.");
+  await expectNoViolations(page);
+});
+
+test("invite: refused", async ({ page }) => {
+  await signIn(page, { "POST /api/invites/accept": [404] }, INVITE);
+  await click(page, "Accept invite");
+  await expect(page.getByRole("alert")).toBeVisible();
+
+  await expectNoViolations(page);
+});

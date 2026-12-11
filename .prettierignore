@@ -2,6 +2,8 @@ node_modules
 coverage
 dist
 .logs
+playwright-report
+test-results
 .handbook
 .serena
 .claude/worktrees

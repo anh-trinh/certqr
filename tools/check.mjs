@@ -11,6 +11,8 @@ const steps = [
   "depcruise",
   fast ? "test:fast" : "test",
 ];
+// Needs a Chromium download, so only on request; CI runs it in its own job.
+if (process.argv.includes("--e2e")) steps.push("e2e");
 
 mkdirSync(".logs", { recursive: true });
 
