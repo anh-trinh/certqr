@@ -316,6 +316,24 @@ describe("inviting", () => {
     expect(await screen.findByText(/copy it yourself/)).toBeDefined();
   });
 
+  test("keeps the message when copying right as the link appears", async () => {
+    detail({ [INVITES]: CREATED });
+    await show("/workspaces/ws-1");
+    clipboard(() => Promise.resolve());
+    // Clicks in the same task as the commit, before React runs its effects.
+    const observer = new MutationObserver(() => {
+      const button = screen.queryByRole("button", { name: "Copy link" });
+      if (!button) return;
+      observer.disconnect();
+      button.click();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    await invite();
+
+    expect(await screen.findByText("Link copied.")).toBeDefined();
+  });
+
   test("keeps the link when a reload after token renewal fails", async () => {
     detail({ [INVITES]: CREATED });
     const manager = await show("/workspaces/ws-1");
