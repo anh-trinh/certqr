@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/anh-trinh/certqr/compare/v0.3.0...v0.4.0) (2026-12-12)
+
+
+### Added
+
+* **api:** add http api with jwt authorizer ([#92](https://github.com/anh-trinh/certqr/issues/92)) ([528f778](https://github.com/anh-trinh/certqr/commit/528f77894e6b2aea67e1b3e5a637ffc3bfb96d31)), closes [#37](https://github.com/anh-trinh/certqr/issues/37)
+* **web:** add workspace and member pages ([#97](https://github.com/anh-trinh/certqr/issues/97)) ([7d3d94e](https://github.com/anh-trinh/certqr/commit/7d3d94ed408d143207b23637a63f2b94cb4f1e7d)), closes [#40](https://github.com/anh-trinh/certqr/issues/40)
+* **web:** serve spa from cloudfront with sign-in ([#90](https://github.com/anh-trinh/certqr/issues/90)) ([30d6554](https://github.com/anh-trinh/certqr/commit/30d655455b2f6aecc7bd044435ef37ef2a76f392)), closes [#84](https://github.com/anh-trinh/certqr/issues/84)
+* **workspaces:** add workspaces with role policy ([#93](https://github.com/anh-trinh/certqr/issues/93)) ([0d1e3a8](https://github.com/anh-trinh/certqr/commit/0d1e3a8150611a6f22de8afdb3617e4c3f41b488)), closes [#38](https://github.com/anh-trinh/certqr/issues/38)
+* **workspaces:** invite members by email ([#94](https://github.com/anh-trinh/certqr/issues/94)) ([80e2b36](https://github.com/anh-trinh/certqr/commit/80e2b3628f04e1433cff7a640bd6b7b5184404b5)), closes [#39](https://github.com/anh-trinh/certqr/issues/39)
+
 ## [0.3.0](https://github.com/anh-trinh/certqr/compare/v0.2.0...v0.3.0) (2026-12-08)
 
 
