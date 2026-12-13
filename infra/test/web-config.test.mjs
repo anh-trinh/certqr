@@ -52,7 +52,7 @@ describe("the step between cdk deploy and the upload", () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toBe(
-      "bucket=fake-bucket\ndistribution=FAKEDISTRIBUTION\n",
+      "bucket=fake-bucket\ndistribution=FAKEDISTRIBUTION\nurl=https://app.example.test\n",
     );
     expect(JSON.parse(readFileSync(result.configFile, "utf8"))).toEqual({
       authority: "https://issuer.example.test/pool",
