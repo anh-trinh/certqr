@@ -15,7 +15,7 @@ It runs on every push to `main`, and on demand. Only one run deploys at a time, 
    - `Dev-CertqrAuth`: the staff user pool.
 5. Writes the web app's `config.json` from the stack outputs with `infra/scripts/web-config.mjs`.
 6. Uploads the web app, then invalidates `/index.html` and `/config.json`. Files from earlier builds stay in the bucket, for pages that are still open.
-7. Runs `infra/scripts/smoke-dev.mjs`, which fails unless the table is `ACTIVE` with point-in-time recovery `ENABLED`.
+7. Runs `infra/scripts/smoke-dev.mjs`, which fails unless the table is `ACTIVE` with point-in-time recovery `ENABLED`, and the app page answers 200 with its security headers (threat T17).
 
 It never deploys `CertqrFoundation`. The `BUDGET_EMAIL` in the workflow is a placeholder that only lets the app synthesise.
 
@@ -76,4 +76,5 @@ A revert restores the template, not everything it did:
 - **CloudFormation reports that `certqr-dev-main` already exists.** A table with that name exists outside the stack. Check that it holds nothing you need before you delete it.
 - **The upload, the invalidation or the smoke step reports `AccessDenied` or `AccessDeniedException`.** The deployed role is older than the code. Follow [When the deploy role changes](#when-the-deploy-role-changes), then re-run.
 - **The config step reports `cdk deploy gave no usable <name>`.** A stack no longer has that output. Compare the outputs of `Dev-CertqrEdge` and `Dev-CertqrAuth` with `infra/scripts/web-config.mjs`.
-- **The smoke step prints another status.** Open the table in the DynamoDB console, region `ap-southeast-2`, and read the events of the stack `Dev-CertqrData`.
+- **The smoke step reports `wrong or missing headers`.** Compare the response headers of the app address with `securityHeaders` in `infra/lib/edge-stack.ts`.
+- **The smoke step prints another table status.** Open the table in the DynamoDB console, region `ap-southeast-2`, and read the events of the stack `Dev-CertqrData`.
