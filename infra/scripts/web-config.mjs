@@ -1,5 +1,5 @@
 // Writes the web app's config.json from the outputs of cdk deploy, and prints
-// the upload targets in the form $GITHUB_OUTPUT takes.
+// the upload targets and app URL in the form $GITHUB_OUTPUT takes.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const [outputsFile, configFile] = process.argv.slice(2);
@@ -22,7 +22,7 @@ const config = {
   authority: required("IssuerUrl"),
   clientId: required("UserPoolClientId"),
 };
-const targets = `bucket=${required("BucketName")}\ndistribution=${required("DistributionId")}\n`;
+const targets = `bucket=${required("BucketName")}\ndistribution=${required("DistributionId")}\nurl=${required("AppUrl")}\n`;
 
 writeFileSync(configFile, `${JSON.stringify(config)}\n`);
 process.stdout.write(targets);

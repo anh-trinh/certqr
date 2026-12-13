@@ -62,3 +62,5 @@ jobs:
           aws s3 cp apps/web/dist/index.html "s3://$BUCKET/index.html" --cache-control no-cache
           aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths /index.html /config.json
       - run: pnpm --filter infra exec node scripts/smoke-dev.mjs
+        env:
+          APP_URL: ${{ steps.web.outputs.url }}
