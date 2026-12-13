@@ -12,10 +12,7 @@ function InviteLink({ link }: { link: string }) {
   const [copied, setCopied] = useState("");
   const field = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    setCopied("");
-    field.current?.focus();
-  }, [link]);
+  useEffect(() => field.current?.focus(), []);
 
   async function copy(): Promise<void> {
     try {
@@ -119,7 +116,8 @@ export function InviteForm({ api, path }: { api: Api; path: string }) {
         )}
         <button type="submit">Create invite link</button>
       </form>
-      {link && <InviteLink link={link} />}
+      {/* A new link remounts, which clears the old "copied" message. */}
+      {link && <InviteLink key={link} link={link} />}
     </>
   );
 }
