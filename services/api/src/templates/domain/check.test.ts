@@ -68,16 +68,61 @@ test.each([
     undefined,
   ],
   [
-    "a name after a closed child",
-    { body: `<div data-fit><b>Hi</b> {{student_name}}</div>${CODE}` },
+    "a name in a child of the fitted element",
+    { body: `<div data-fit><b>{{student_name}}</b></div>${CODE}` },
     "name-without-data-fit",
     "add-data-fit",
+    undefined,
+  ],
+  [
+    "data-fit as words in an attribute",
+    { body: `<div title="no data-fit">{{student_name}}</div>${CODE}` },
+    "name-without-data-fit",
+    "add-data-fit",
+    undefined,
+  ],
+  [
+    "a name only in the title element",
+    { body: `<title>{{student_name}}</title>${CODE}` },
+    "missing-student-name",
+    "add-student-name",
+    undefined,
+  ],
+  [
+    "a name only in an attribute",
+    { body: `<div title="{{student_name}}">x</div>${CODE}` },
+    "missing-student-name",
+    "add-student-name",
     undefined,
   ],
 ])("reports %s", (_, parts, code, fix, detail) => {
   expect(findings(parts)).toEqual([
     detail === undefined ? { code, fix } : { code, fix, detail },
   ]);
+});
+
+test.each([
+  [
+    "a line break before the name",
+    { body: `<div data-fit><br>{{student_name}}</div>${CODE}` },
+  ],
+  [
+    "a closed child before the name",
+    { body: `<div data-fit><span>To</span> {{student_name}}</div>${CODE}` },
+  ],
+  ["A4 after the orientation", { css: `@page{size:landscape A4}${QR}` }],
+])("finds nothing with %s", (_, parts) => {
+  expect(findings(parts)).toEqual([]);
+});
+
+test("lists only the first findings of each kind", () => {
+  const fields = Array.from({ length: 500 }, (_, i) => `{{x${i}}}`).join("");
+  const result = findings({ body: fields });
+
+  expect(result.filter(({ code }) => code === "unknown-field")).toHaveLength(
+    20,
+  );
+  expect(result.map(({ code }) => code)).toContain("missing-qr-code");
 });
 
 describe("the QR code size", () => {
@@ -104,6 +149,11 @@ describe("the QR code size", () => {
 
   test.each([
     ["millimetres", { css: `${PAGE}.qr{width:20mm;height:20mm;}` }],
+    ["upper case units", { css: `${PAGE}.qr{width:20MM;height:20Mm;}` }],
+    [
+      "spite of a pseudo-element",
+      { css: `${PAGE}${QR}.qr::after{width:1mm;height:1mm;}` },
+    ],
     ["an id rule", { css: `${PAGE}footer #q{width:1in;height:72pt;}` }],
     ["attributes in pixels", { css: PAGE }],
   ])("is large enough in %s", (_, parts) => {
@@ -113,6 +163,13 @@ describe("the QR code size", () => {
     expect(findings({ body: NAME + image, ...parts })).toEqual([]);
   });
 });
+
+test.each(["width:28mm;", "width:28mm;height:auto;", "height:28mm;"])(
+  "takes the QR code to be square with only %s",
+  (size) => {
+    expect(findings({ css: `${PAGE}.qr{${size}}` })).toEqual([]);
+  },
+);
 
 test("handles the example of US-04", () => {
   const result = check(
@@ -146,6 +203,18 @@ test.each([
     "many page rules in a string",
     `<style>a{content:"${"@page{".repeat(30_000)}"}</style>`,
   ],
+  [
+    "many QR images and rules",
+    `<style>${"a{}".repeat(8_000)}</style>${'<img src="{{qr_code}}" width="80" height="80">'.repeat(1_000)}`,
+  ],
+  [
+    "a source map comment",
+    '<style>a{content:"/*# sourceMappingURL=data:x */"}/*# sourceMappingURL=y */</style>',
+  ],
+  [
+    "many unclosed size functions",
+    `<style>a{font:${"calc( ".repeat(20_000)}x}</style>`,
+  ],
 ])(
   "checks %s in good time",
   (_, html) => {
@@ -153,3 +222,17 @@ test.each([
   },
   2_000,
 );
+
+// An unclosed bracket written back out can no longer be parsed.
+test.each([
+  "<style>@media (</style>",
+  "<style>a[{}</style><style>b{color:red}</style>",
+  '<p style="@media (">x</p>',
+  '<p style="width:calc(;color:red">x</p>',
+  '<style>a{width:1px)}</style><img src="{{qr_code}}" style="@media [">',
+])("reads back what it wrote from %s", (html) => {
+  const once = sanitise(html);
+
+  expect(() => check(once)).not.toThrow();
+  expect(sanitise(once.html).html).toBe(once.html);
+});

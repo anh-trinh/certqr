@@ -253,7 +253,7 @@ paths:
                 html: { type: string, minLength: 1, maxLength: 307200 }
       responses:
         "200":
-          description: What a save would store, and what is left to fix
+          description: What a save would store, and what is left to fix (at most 20 findings of each code)
           content:
             application/json:
               schema:

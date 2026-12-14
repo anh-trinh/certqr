@@ -1,6 +1,5 @@
 import postcss, { type Root } from "postcss";
 import type { Removal } from "./removal.ts";
-import { fieldsOf } from "./template.ts";
 
 export interface Finding {
   code: string;
@@ -25,7 +24,10 @@ const REMOVAL_FIX: Record<Removal["code"], string> = {
   "removed-content": "accept-removal",
   "unknown-font": "use-house-font",
 };
+// One paste can name thousands of fields. The first few of each say enough.
+const MAX_PER_CODE = 20;
 const MIN_QR_MM = 20;
+const SIDES = ["width", "height"];
 const MM_PER_UNIT: Record<string, number> = {
   mm: 1,
   cm: 10,
@@ -47,57 +49,123 @@ function hasA4(root: Root): boolean {
   let found = false;
   root.walkAtRules(/^page$/i, (page) => {
     page.walkDecls("size", (decl) => {
-      found ||= /^a4(\s|$)/i.test(decl.value);
+      found ||= /(^|\s)a4(\s|$)/i.test(decl.value);
     });
   });
   return found;
 }
 
-function targets(selector: string, image: string): boolean {
+// The class and id names of a selector's last part, the element it styles.
+function namesOf(selector: string): string[] {
   const last = selector
     .trim()
     .split(/[\s>+~]+/)
     .at(-1)!;
-  const names = [
-    ...(attribute(image, "class")?.split(/\s+/) ?? []).map((c) => `.${c}`),
-    `#${attribute(image, "id") ?? ""}`,
-  ].filter((name) => name.length > 1);
-  return names.some((name) => last.split(/(?=[.#:[])/).includes(name));
+  // A pseudo-element draws something else.
+  if (/::|:(before|after)\b/i.test(last)) return [];
+  return last.split(/(?=[.#:[])/).filter((part) => /^[.#]./.test(part));
+}
+
+interface Declared {
+  order: number;
+  value: string;
+}
+type SizeRules = Map<string, Map<string, Declared>>;
+
+// Read once, so the cost does not grow with images times rules.
+function sizeRules(root: Root): SizeRules {
+  const rules: SizeRules = new Map();
+  let order = 0;
+  root.walkRules((rule) => {
+    const sides = new Map<string, Declared>();
+    for (const node of rule.nodes) {
+      if (node.type !== "decl" || !SIDES.includes(node.prop)) continue;
+      sides.set(node.prop, { order: (order += 1), value: node.value });
+    }
+    if (sides.size === 0) return;
+    for (const name of rule.selectors.flatMap(namesOf)) {
+      rules.set(name, new Map([...(rules.get(name) ?? []), ...sides]));
+    }
+  });
+  return rules;
+}
+
+// What the sheet's rules say about an image; the later rule wins.
+function ruledSizes(image: string, rules: SizeRules): Map<string, Declared> {
+  const classes = attribute(image, "class")?.split(/\s+/) ?? [];
+  const names = classes.map((name) => `.${name}`);
+  const won = new Map<string, Declared>();
+  for (const name of [...names, `#${attribute(image, "id") ?? ""}`]) {
+    for (const [side, declared] of rules.get(name) ?? []) {
+      if (declared.order > (won.get(side)?.order ?? 0)) won.set(side, declared);
+    }
+  }
+  return won;
 }
 
 // shortcut: no cascade, only rules that name the image's class or id and its
 // own style. The renderer can measure the drawn size once it exists.
-function isSmallQr(image: string, root: Root): boolean {
+function sizeOf(image: string, rules: SizeRules): Map<string, string> {
   const size = new Map<string, string>();
-  for (const side of ["width", "height"]) {
+  for (const side of SIDES) {
     const pixels = attribute(image, side);
     if (pixels) size.set(side, `${pixels}px`);
   }
-  root.walkRules((rule) => {
-    if (rule.selectors.some((selector) => targets(selector, image))) {
-      rule.walkDecls((decl) => void size.set(decl.prop, decl.value));
-    }
-  });
+  for (const [side, { value }] of ruledSizes(image, rules)) {
+    size.set(side, value);
+  }
   postcss
-    .parse(attribute(image, "style") ?? "")
+    .parse(attribute(image, "style") ?? "", { map: false })
     .walkDecls((decl) => void size.set(decl.prop, decl.value));
-
-  return ["width", "height"].some((side) => {
-    const length = /^([\d.]+)(mm|cm|in|pt|px)$/.exec(size.get(side) ?? "");
-    if (!length) return true;
-    return Number(length[1]) * MM_PER_UNIT[length[2]!]! < MIN_QR_MM;
-  });
+  return size;
 }
 
-// The element the name sits in has to be the one that is fitted.
-function hasUnfittedName(html: string): boolean {
-  const parts = html.split(/(<[^>]*>)/);
-  return parts.some(
-    (part, index) =>
-      !part.startsWith("<") &&
-      /\{\{\s*student_name\s*\}\}/.test(part) &&
-      !/^<(title\b|[a-z][^>]*\sdata-fit\b)/i.test(parts[index - 1] ?? ""),
+function isShort(value: string): boolean {
+  const length = /^([\d.]+)(mm|cm|in|pt|px)$/.exec(value.toLowerCase());
+  if (!length) return true;
+  return Number(length[1]) * MM_PER_UNIT[length[2]!]! < MIN_QR_MM;
+}
+
+// A QR code is square, so one side that is set decides both.
+function isSmallQr(image: string, rules: SizeRules): boolean {
+  const size = sizeOf(image, rules);
+  const set = SIDES.flatMap((side) => size.get(side) ?? []).filter(
+    (value) => value !== "auto",
   );
+  return set.length === 0 || set.some(isShort);
+}
+
+const isFitted = (tag: string) =>
+  /\sdata-fit(?=[\s/>])/.test(tag.replace(/="[^"]*"/g, ""));
+
+// For each visible text naming the student, whether its own element is fitted.
+// Sanitised HTML is well nested and escapes `<`, so tags can be read in order.
+function namedElements(html: string): boolean[] {
+  const open: string[] = [];
+  const found: boolean[] = [];
+  for (const part of html.split(/(<[^>]*>)/)) {
+    if (part.startsWith("</")) open.pop();
+    else if (part.startsWith("<")) {
+      // The doctype and self-closed tags hold no text.
+      if (!part.startsWith("<!") && !part.endsWith("/>")) open.push(part);
+    } else if (/\{\{\s*student_name\s*\}\}/.test(part)) {
+      const parent = open.at(-1) ?? "";
+      if (!/^<(title|style)\b/.test(parent)) found.push(isFitted(parent));
+    }
+  }
+  return found;
+}
+
+function firstOfEach(findings: Finding[]): Finding[] {
+  const seen = new Map<string, number>();
+  const unique = new Map(
+    findings.map((found) => [JSON.stringify(found), found]),
+  );
+  return [...unique.values()].filter(({ code }) => {
+    const count = (seen.get(code) ?? 0) + 1;
+    seen.set(code, count);
+    return count <= MAX_PER_CODE;
+  });
 }
 
 export function check({
@@ -115,8 +183,8 @@ export function check({
   const add = (code: string, fix: string, detail?: string) => {
     findings.push(detail === undefined ? { code, fix } : { code, fix, detail });
   };
-  const css = postcss.parse(styleSheet(html));
-  const fields = fieldsOf(html);
+  const css = postcss.parse(styleSheet(html), { map: false });
+  const names = namedElements(html);
   const images = [...html.matchAll(/<img\b[^>]*>/g)].map((match) => match[0]);
   const codes = images.filter((image) =>
     /\ssrc="\{\{\s*qr_code\s*\}\}"/.test(image),
@@ -129,19 +197,16 @@ export function check({
       add("unknown-field", "remove-field", name);
     }
   }
-  if (!fields.includes("student_name")) {
+  if (names.length === 0) {
     add("missing-student-name", "add-student-name");
-  } else if (hasUnfittedName(html)) {
+  } else if (names.includes(false)) {
     add("name-without-data-fit", "add-data-fit");
   }
   if (codes.length === 0) add("missing-qr-code", "add-qr-bottom-right");
-  if (codes.some((image) => isSmallQr(image, css))) {
+  const rules = sizeRules(css);
+  if (codes.some((image) => isSmallQr(image, rules))) {
     add("qr-too-small", "resize-qr");
   }
 
-  return [
-    ...new Map(
-      findings.map((found) => [JSON.stringify(found), found]),
-    ).values(),
-  ];
+  return firstOfEach(findings);
 }
