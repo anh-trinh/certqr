@@ -125,6 +125,23 @@ describe("the workspaces list", () => {
     ).toBeDefined();
   });
 
+  test("has the heading focused as soon as it appears", async () => {
+    api({ "GET /api/workspaces": [[200, { items: [] }]] });
+    // Looks in the same task as the commit, before React runs passive effects.
+    let focused: Element | null = null;
+    const observer = new MutationObserver(() => {
+      if (!screen.queryByRole("heading", { name: "Your workspaces" })) return;
+      observer.disconnect();
+      focused = document.activeElement;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    await show();
+
+    const title = await heading("Your workspaces");
+    expect(focused).toBe(title);
+  });
+
   test("moves focus to the page heading and names the tab", async () => {
     api({ "GET /api/workspaces": [[200, { items: [] }]] });
     await show();

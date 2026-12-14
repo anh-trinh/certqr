@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Masthead } from "./masthead.tsx";
 
 export interface SessionProps {
@@ -16,8 +16,9 @@ interface PageProps {
 export function Page({ title, session, children }: PageProps) {
   const heading = useRef<HTMLHeadingElement>(null);
 
-  // A screen reader hears the new page after in-app navigation.
-  useEffect(() => {
+  // A screen reader hears the new page after in-app navigation. Layout effect:
+  // the heading has focus in the commit that shows it, not later.
+  useLayoutEffect(() => {
     document.title = `${title} - CertQR`;
     heading.current?.focus();
   }, [title]);
