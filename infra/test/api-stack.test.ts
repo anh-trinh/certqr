@@ -11,6 +11,7 @@ import {
 // The function refuses to load without these.
 vi.stubEnv("TABLE_NAME", "certqr-test-main");
 vi.stubEnv("APP_URL", "https://app.example.test");
+vi.stubEnv("TEMPLATES_BUCKET", "certqr-test-templates");
 const { routes: handled } = await import("../../services/api/src/api.ts");
 vi.unstubAllEnvs();
 
@@ -51,9 +52,13 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
         "GET /api/workspaces/{workspaceId}",
         "GET /api/workspaces/{workspaceId}/invites",
         "GET /api/workspaces/{workspaceId}/members",
+        "GET /api/workspaces/{workspaceId}/templates",
+        "GET /api/workspaces/{workspaceId}/templates/{templateId}/versions/{version}",
         "POST /api/invites/accept",
         "POST /api/workspaces",
         "POST /api/workspaces/{workspaceId}/invites",
+        "POST /api/workspaces/{workspaceId}/templates",
+        "POST /api/workspaces/{workspaceId}/templates/{templateId}/versions",
       ]);
       // A key that differs between the two lists would answer 404 after deploy.
       expect(Object.keys(handled).sort()).toEqual(deployed);
@@ -93,6 +98,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       Environment: {
         Variables: {
           TABLE_NAME: `certqr-${environment}-main`,
+          TEMPLATES_BUCKET: `certqr-${environment}-templates-${config.account}`,
           // The distribution's address, imported from the edge stack.
           APP_URL: expect.objectContaining({ "Fn::Join": expect.anything() }),
           USER_INFO_URL: `https://${domainPrefix}.auth.ap-southeast-2.amazoncognito.com/oauth2/userInfo`,
@@ -101,7 +107,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
     });
   });
 
-  test("grants only the table actions the api uses, and no scan", () => {
+  test("grants only the table and template actions the api uses", () => {
     const policy = only(api, "AWS::IAM::Policy").properties;
     const statements = policy.PolicyDocument.Statement as {
       Action: string | string[];
@@ -116,12 +122,17 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
         "dynamodb:UpdateItem",
       ],
       "dynamodb:Query",
+      ["s3:GetObject", "s3:PutObject"],
     ]);
-    const [table, index] = statements.map((statement) =>
+    const [table, index, objects] = statements.map((statement) =>
       JSON.stringify(statement.Resource),
     );
     expect(table).toContain(`:table/certqr-${environment}-main"`);
     expect(index).toContain(`:table/certqr-${environment}-main/index/GSI1"`);
+    // Only workspace objects: no library, list or delete.
+    expect(objects).toContain(
+      `:s3:::certqr-${environment}-templates-${config.account}/workspace/*"`,
+    );
   });
 
   test("keeps the function logs for 30 days in a group of its own", () => {

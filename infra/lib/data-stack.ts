@@ -1,6 +1,12 @@
-import { RemovalPolicy, Stack, aws_dynamodb as dynamodb } from "aws-cdk-lib";
+import {
+  RemovalPolicy,
+  Stack,
+  aws_dynamodb as dynamodb,
+  aws_iam as iam,
+  aws_s3 as s3,
+} from "aws-cdk-lib";
 import type { Construct } from "constructs";
-import type { DeployEnvironment } from "./config.ts";
+import { config, type DeployEnvironment } from "./config.ts";
 
 function stringKey(name: string): dynamodb.Attribute {
   return { name, type: dynamodb.AttributeType.STRING };
@@ -9,6 +15,11 @@ function stringKey(name: string): dynamodb.Attribute {
 // A fixed name, so other stacks can point at the table without an export.
 export function tableNameFor(environment: DeployEnvironment): string {
   return `certqr-${environment}-main`;
+}
+
+// Bucket names are global, so this one carries the account.
+export function templatesBucketNameFor(environment: DeployEnvironment): string {
+  return `certqr-${environment}-templates-${config.account}`;
 }
 
 export class DataStack extends Stack {
@@ -32,5 +43,22 @@ export class DataStack extends Stack {
       deletionProtection: isProd,
       removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
+    const templates = new s3.Bucket(this, "TemplatesBucket", {
+      bucketName: templatesBucketNameFor(environment),
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      versioned: true,
+      removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+    });
+    // A saved version never changes: every write here must say "only if new".
+    templates.addToResourcePolicy(
+      new iam.PolicyStatement({
+        effect: iam.Effect.DENY,
+        principals: [new iam.AnyPrincipal()],
+        actions: ["s3:PutObject"],
+        resources: [templates.arnForObjects("workspace/*")],
+        conditions: { Null: { "s3:if-none-match": "true" } },
+      }),
+    );
   }
 }

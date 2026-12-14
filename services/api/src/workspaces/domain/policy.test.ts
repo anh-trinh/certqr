@@ -53,6 +53,8 @@ const OPERATIONS: Record<string, Action | "caller"> = {
   [`DELETE ${WS}/invites/{inviteId}`]: "invites:revoke",
   [`GET ${WS}/templates`]: "templates:list",
   [`POST ${WS}/templates`]: "templates:create",
+  [`POST ${WS}/templates/{templateId}/versions`]: "templates:create",
+  [`GET ${WS}/templates/{templateId}/versions/{version}`]: "templates:list",
   [`GET ${WS}/classes`]: "classes:list",
   [`POST ${WS}/classes`]: "classes:create",
   [`DELETE ${CLASS}`]: "classes:delete",
@@ -86,6 +88,7 @@ describe("the API draft", () => {
   test("uses every action in the policy table", () => {
     const used = Object.values(OPERATIONS).filter((rule) => rule !== "caller");
 
-    expect(used.sort()).toEqual(Object.keys(EXPECTED).sort());
+    // Some actions cover more than one operation.
+    expect([...new Set(used)].sort()).toEqual(Object.keys(EXPECTED).sort());
   });
 });

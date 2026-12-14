@@ -13,7 +13,7 @@ import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
 import type { Construct } from "constructs";
 import { config, type DeployEnvironment } from "./config.ts";
-import { tableNameFor } from "./data-stack.ts";
+import { tableNameFor, templatesBucketNameFor } from "./data-stack.ts";
 
 export interface ApiStackProps {
   environment: DeployEnvironment;
@@ -37,6 +37,7 @@ export class ApiStack extends Stack {
     const isProd = environment === "prod";
     const { domainPrefix } = config.auth[environment];
     const tableName = tableNameFor(environment);
+    const templatesBucket = templatesBucketNameFor(environment);
 
     const logGroup = new logs.LogGroup(this, "ApiLogs", {
       retention: logs.RetentionDays.ONE_MONTH,
@@ -51,6 +52,7 @@ export class ApiStack extends Stack {
       logGroup,
       environment: {
         TABLE_NAME: tableName,
+        TEMPLATES_BUCKET: templatesBucket,
         APP_URL: props.webUrl,
         USER_INFO_URL: `https://${domainPrefix}.auth.${config.region}.amazoncognito.com/oauth2/userInfo`,
       },
@@ -77,6 +79,23 @@ export class ApiStack extends Stack {
       new iam.PolicyStatement({
         actions: ["dynamodb:Query"],
         resources: [`${tableArn}/index/GSI1`],
+      }),
+    );
+
+    // A saved version is only added and read. PutObject can overwrite, so the
+    // api sends If-None-Match on every write.
+    handler.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["s3:GetObject", "s3:PutObject"],
+        resources: [
+          this.formatArn({
+            service: "s3",
+            region: "",
+            account: "",
+            resource: templatesBucket,
+            resourceName: "workspace/*",
+          }),
+        ],
       }),
     );
 
@@ -114,5 +133,11 @@ export class ApiStack extends Stack {
     addRoute("ListInvites", GET, invites);
     addRoute("RevokeInvite", DELETE, `${invites}/{inviteId}`);
     addRoute("AcceptInvite", POST, "/api/invites/accept");
+    const templates = "/api/workspaces/{workspaceId}/templates";
+    const versions = `${templates}/{templateId}/versions`;
+    addRoute("CreateTemplate", POST, templates);
+    addRoute("AddTemplateVersion", POST, versions);
+    addRoute("ListTemplates", GET, templates);
+    addRoute("GetTemplateVersion", GET, `${versions}/{version}`);
   }
 }
