@@ -73,6 +73,7 @@ function attributesOf(
   tag: string,
   attributes: sanitizeHtml.Attributes,
   note: Note,
+  variables: Set<string>,
 ): sanitizeHtml.Attributes {
   const allowed =
     tag === "style" ? [] : [...GLOBAL, ...(OWN_ATTRIBUTES[tag] ?? [])];
@@ -82,12 +83,12 @@ function attributesOf(
       noteAttribute(tag, name, value, note);
       continue;
     }
-    kept[name] = name === "style" ? filterCss(value, note) : value;
+    kept[name] = name === "style" ? filterCss(value, note, variables) : value;
   }
   return kept;
 }
 
-function options(note: Note): sanitizeHtml.IOptions {
+function options(note: Note, variables: Set<string>): sanitizeHtml.IOptions {
   let depth = 0;
   return {
     // Thrown while parsing, so a deep paste stops costing time at once.
@@ -116,7 +117,8 @@ function options(note: Note): sanitizeHtml.IOptions {
     transformTags: {
       [ANY_TAG]: (tagName, attribs) => {
         if (TAGS.has(tagName)) {
-          return { tagName, attribs: attributesOf(tagName, attribs, note) };
+          const kept = attributesOf(tagName, attribs, note, variables);
+          return { tagName, attribs: kept };
         }
         const source = attribs.src ?? attribs.href ?? attribs.data ?? "";
         note(
@@ -131,15 +133,18 @@ function options(note: Note): sanitizeHtml.IOptions {
   };
 }
 
-export function sanitise(html: string): { html: string; removed: Removal[] } {
+function pass(
+  html: string,
+  variables: Set<string>,
+): { html: string; removed: Removal[] } {
   const found = new Map<string, Removal>();
   const note: Note = (code, detail) => {
     found.set(`${code} ${detail}`, { code, detail });
   };
-  const body = sanitizeHtml(html, options(note))
+  const body = sanitizeHtml(html, options(note, variables))
     .replace(
       /<style>([\s\S]*?)<\/style>/g,
-      (_, css: string) => `<style>${filterCss(css, note)}</style>`,
+      (_, css: string) => `<style>${filterCss(css, note, variables)}</style>`,
     )
     .trim();
   const clean = `${PREAMBLE}${body}`;
@@ -147,4 +152,12 @@ export function sanitise(html: string): { html: string; removed: Removal[] } {
     throw new DomainError("too-large");
   }
   return { html: clean, removed: [...found.values()] };
+}
+
+export function sanitise(html: string): { html: string; removed: Removal[] } {
+  // A variable can be declared before the font that names it, so a paste that
+  // names one is read twice.
+  const variables = new Set<string>();
+  const first = pass(html, variables);
+  return variables.size === 0 ? first : pass(html, variables);
 }

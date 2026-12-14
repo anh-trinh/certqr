@@ -87,11 +87,21 @@ function houseFont(families: string, note: Note): string {
   const known = HOUSE_FONTS.some(
     (font) => font.toLowerCase() === first.toLowerCase(),
   );
-  // shortcut: a var() can name any font, which only changes what draws.
   const variable = /^var\(/i.test(first);
   if (known || variable || KEYWORD_FONT.test(first)) return families;
   note("unknown-font", first);
   return DEFAULT_FONT;
+}
+
+// A var() that is the whole first family names one.
+const FIRST_VARIABLE = /^\s*var\(\s*(--[\w-]+)\s*(?:,[^()]*)?\)\s*(?:,|$)/i;
+
+// shortcut: a font behind two var()s, or a whole `font: var(--all)`, is not
+// checked. It only changes what draws.
+function familiesOf(families: string, note: Note, variables: Set<string>) {
+  const name = FIRST_VARIABLE.exec(families)?.[1];
+  if (name) variables.add(name);
+  return houseFont(families, note);
 }
 
 // In the `font` shorthand the families follow the size and its line height.
@@ -104,15 +114,30 @@ const SHORTHAND = new RegExp(
   "is",
 );
 
-function fontOf(property: string, value: string, note: Note): string {
-  if (property === "font-family") return houseFont(value, note);
+function fontOf(
+  property: string,
+  value: string,
+  note: Note,
+  variables: Set<string>,
+): string {
+  if (property === "font-family" || variables.has(property)) {
+    return familiesOf(value, note, variables);
+  }
   if (property !== "font") return value;
   const parts = SHORTHAND.exec(value);
   if (!parts) return houseFont(value, note) === value ? value : "inherit";
-  return `${parts[1]!} ${houseFont(parts[2]!, note)}`;
+  // After a var() or calc(), what follows may still be the size.
+  const read = parts[1]!.endsWith(")")
+    ? houseFont(parts[2]!, note)
+    : familiesOf(parts[2]!, note, variables);
+  return `${parts[1]!} ${read}`;
 }
 
-function declaration(node: Declaration, note: Note): string {
+function declaration(
+  node: Declaration,
+  note: Note,
+  variables: Set<string>,
+): string {
   const custom = node.prop.startsWith("--");
   const property = custom ? node.prop : node.prop.toLowerCase();
   const allowed = custom
@@ -129,24 +154,34 @@ function declaration(node: Declaration, note: Note): string {
     note(external ? "removed-external-resource" : "removed-content", property);
     return "";
   }
-  const value = fontOf(property, node.value, note);
+  const value = fontOf(property, node.value, note, variables);
   return `${property}:${value}${node.important ? "!important" : ""};`;
 }
 
-function styleRule(node: Rule, note: Note, depth: number): string {
+function styleRule(
+  node: Rule,
+  note: Note,
+  variables: Set<string>,
+  depth: number,
+): string {
   if (!isSafeSelector(node.selector)) {
     note("removed-content", "selector");
     return "";
   }
-  return `${node.selector}{${render(node.nodes, note, depth + 1)}}`;
+  return `${node.selector}{${render(node.nodes, note, variables, depth + 1)}}`;
 }
 
-function atRule(node: AtRule, note: Note, depth: number): string {
+function atRule(
+  node: AtRule,
+  note: Note,
+  variables: Set<string>,
+  depth: number,
+): string {
   const name = node.name.toLowerCase();
   const allowed = name === "page" || name === "media";
   if (allowed && isSafeSelector(node.params)) {
     const params = node.params === "" ? "" : ` ${node.params}`;
-    return `@${name}${params}{${render(node.nodes ?? [], note, depth + 1)}}`;
+    return `@${name}${params}{${render(node.nodes ?? [], note, variables, depth + 1)}}`;
   }
   const external = name === "import";
   note(external ? "removed-external-resource" : "removed-content", `@${name}`);
@@ -154,26 +189,37 @@ function atRule(node: AtRule, note: Note, depth: number): string {
 }
 
 // Written from the parsed tree, never copied from the input.
-function render(nodes: ChildNode[], note: Note, depth: number): string {
+function render(
+  nodes: ChildNode[],
+  note: Note,
+  variables: Set<string>,
+  depth: number,
+): string {
   if (depth > MAX_DEPTH) {
     note("removed-content", "style");
     return "";
   }
   return nodes
     .map((node) => {
-      if (node.type === "decl") return declaration(node, note);
-      if (node.type === "rule") return styleRule(node, note, depth);
-      if (node.type === "atrule") return atRule(node, note, depth);
+      if (node.type === "decl") return declaration(node, note, variables);
+      if (node.type === "rule") return styleRule(node, note, variables, depth);
+      if (node.type === "atrule") return atRule(node, note, variables, depth);
       return "";
     })
     .join("");
 }
 
 // A whole sheet or the body of a style attribute. What does not parse goes.
-export function filterCss(css: string, note: Note): string {
+// `variables` collects the custom properties that hold a font family.
+export function filterCss(
+  css: string,
+  note: Note,
+  variables: Set<string>,
+): string {
   try {
     // No source maps: a comment naming one would make postcss throw later.
-    return render(postcss.parse(css, { map: false }).nodes, note, 0);
+    const { nodes } = postcss.parse(css, { map: false });
+    return render(nodes, note, variables, 0);
   } catch {
     note("removed-content", "style");
     return "";

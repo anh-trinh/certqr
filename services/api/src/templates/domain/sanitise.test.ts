@@ -161,6 +161,29 @@ describe("CSS", () => {
       { code: "unknown-font", detail: "Papyrus" },
     ]);
   });
+
+  test.each([
+    ["font-family", "<style>p{font-family:var(--f, serif)}</style>"],
+    ["the font shorthand", "<style>p{font:12pt var(--f)}</style>"],
+    ["a style attribute", '<p style="font-family:var(--f)">x</p>'],
+  ])("replaces a font that %s names through var()", (_, use) => {
+    const { html, removed } = sanitise(
+      `<style>:root{--f:Papyrus}</style>${use}`,
+    );
+
+    expect(html).toContain('<style>:root{--f:"Be Vietnam Pro";}</style>');
+    expect(removed).toEqual([{ code: "unknown-font", detail: "Papyrus" }]);
+  });
+
+  test("keeps the variables that hold a size or a house font", () => {
+    const css =
+      ':root{--w:700;--s:12px;--f:"Nunito";--all:700 12px Nunito;}p{font:var(--w) var(--s) var(--f);}h1{font:var(--w) var(--s);}h2{font-family:var(--f);}h3{font:var(--all);}';
+
+    expect(sanitise(`<style>${css}</style>`)).toEqual({
+      html: `${HEAD}<style>${css}</style>`,
+      removed: [],
+    });
+  });
 });
 
 test("reports each removal once", () => {
