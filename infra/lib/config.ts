@@ -13,6 +13,9 @@ export const config = {
     repo: "certqr",
     repoId: "1485398900",
   },
+  // AWS's own prefix lists for the gateway endpoints in this region. Check with
+  // `aws ec2 describe-managed-prefix-lists` before the first deploy.
+  gatewayPrefixLists: { s3: "pl-6ca54005", dynamodb: "pl-62a5400b" },
   // Google client IDs are public; the matching secrets are in Secrets Manager.
   auth: {
     dev: {

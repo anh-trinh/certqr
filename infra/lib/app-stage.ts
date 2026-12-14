@@ -6,6 +6,7 @@ import { AuthStack } from "./auth-stack.ts";
 import { config, type DeployEnvironment } from "./config.ts";
 import { DataStack } from "./data-stack.ts";
 import { EdgeStack } from "./edge-stack.ts";
+import { RenderStack } from "./render-stack.ts";
 
 export interface AppStageProps {
   environment: DeployEnvironment;
@@ -16,6 +17,7 @@ export class AppStage extends Stage {
   readonly auth: AuthStack;
   readonly edge: EdgeStack;
   readonly api: ApiStack;
+  readonly render: RenderStack;
 
   constructor(scope: Construct, id: string, props: AppStageProps) {
     super(scope, id, {
@@ -38,5 +40,7 @@ export class AppStage extends Stage {
     });
     // The function names the table, so deploy the table first.
     this.api.addStackDependency(this.data);
+    this.render = new RenderStack(this, "CertqrRender", props.environment);
+    this.render.addStackDependency(this.data);
   }
 }
