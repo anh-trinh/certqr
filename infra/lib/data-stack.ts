@@ -67,6 +67,15 @@ export class DataStack extends Stack {
         conditions: { Null: { "s3:if-none-match": "true" } },
       }),
     );
+    // Nor is one removed: the library copy role may delete anywhere else here.
+    templates.addToResourcePolicy(
+      new iam.PolicyStatement({
+        effect: iam.Effect.DENY,
+        principals: [new iam.AnyPrincipal()],
+        actions: ["s3:DeleteObject", "s3:DeleteObjectVersion"],
+        resources: [templates.arnForObjects("workspace/*")],
+      }),
+    );
     new s3deploy.BucketDeployment(this, "Library", {
       sources: [s3deploy.Source.asset(LIBRARY_DIR, { exclude: ["*.ts"] })],
       // The cast: aws-cdk-lib's types do not allow exactOptionalPropertyTypes.

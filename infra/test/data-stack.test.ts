@@ -152,6 +152,19 @@ describe.each(DEPLOY_ENVIRONMENTS)("the %s templates bucket", (environment) => {
     });
   });
 
+  test("refuses to delete a workspace object", () => {
+    template.hasResourceProperties("AWS::S3::BucketPolicy", {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Effect: "Deny",
+            Action: ["s3:DeleteObject", "s3:DeleteObjectVersion"],
+          }),
+        ]),
+      },
+    });
+  });
+
   test("receives the library templates under library/", () => {
     template.hasResourceProperties("Custom::CDKBucketDeployment", {
       DestinationBucketKeyPrefix: "library/",
