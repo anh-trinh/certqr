@@ -102,6 +102,27 @@ test.each([
   ["a noscript breakout", "<noscript><p></noscript><img src=x onerror=1>"],
   ["a comment breakout", "<!--><img src=x onerror=alert(1)-->"],
   ["a template", "<template><img src=x onerror=alert(1)></template>"],
+  // postcss and a browser disagree about where these url( tokens end.
+  [
+    "a url( in a selector",
+    `<style>a.url(x") {} body{background:url(${EVIL}/p)} y{z:") {color:red}</style>`,
+  ],
+  [
+    "a URL( after a combinator",
+    `<style>p>URL(x"){}body{background:url(${EVIL}/p)}"){}</style>`,
+  ],
+  [
+    "a url( in media params",
+    `<style>@media screen.url(x") {} body{background:url(${EVIL}/p)} y{z:") {}</style>`,
+  ],
+  [
+    "a non-breaking space in url(",
+    `<style>a{color:+URL(\u00a0"data:image/png;,);}body{background:url(${EVIL}/n)}")}</style>`,
+  ],
+  [
+    "a non-breaking space in an attribute",
+    `<p style='color:+URL(\u00a0"data:image/png;,);x:url(${EVIL}/n)")'>x</p>`,
+  ],
 ])("makes %s inert", (_, html) => {
   const once = sanitise(html).html;
 

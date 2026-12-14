@@ -20,7 +20,8 @@ const LIST = `GET ${ROOT}`;
 const READ = `GET ${ROOT}/{templateId}/versions/{version}`;
 const CHECK = `POST ${ROOT}/check`;
 // What a save keeps of the default body.
-const STORED = "<!doctype html>\n<p>{{student_name}}</p>";
+const HEAD = '<!doctype html>\n<meta charset="utf-8" />\n';
+const STORED = `${HEAD}<p>{{student_name}}</p>`;
 
 beforeEach(() => {
   vi.stubEnv("POWERTOOLS_DEV", "true");
@@ -161,7 +162,7 @@ test("a second save creates v2 and leaves v1 unchanged", async () => {
             },
             {
               version: 2,
-              hash: hashOf("<!doctype html>\n<p>new</p>"),
+              hash: hashOf(`${HEAD}<p>new</p>`),
               createdAt: CREATED_AT,
             },
           ],
@@ -239,7 +240,7 @@ test("saves the sanitised HTML, not what was pasted", async () => {
     input: { name: "Space", html: '<p onclick="go()">Hi</p><script></script>' },
   });
 
-  expect(templates.save.mock.calls[0]![1]).toBe("<!doctype html>\n<p>Hi</p>");
+  expect(templates.save.mock.calls[0]![1]).toBe(`${HEAD}<p>Hi</p>`);
 });
 
 test("checks HTML and saves nothing", async () => {
@@ -252,7 +253,7 @@ test("checks HTML and saves nothing", async () => {
   expect(result).toEqual({
     status: 200,
     body: {
-      html: "<!doctype html>\n<p data-fit>{{student_name}}</p>",
+      html: `${HEAD}<p data-fit>{{student_name}}</p>`,
       findings: [
         { code: "removed-content", fix: "accept-removal", detail: "script" },
         { code: "missing-a4", fix: "add-a4-page" },

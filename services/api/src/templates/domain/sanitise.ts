@@ -5,6 +5,10 @@ import type { Note, Removal } from "./removal.ts";
 import { MAX_HTML_BYTES } from "./template.ts";
 
 const ANY_TAG = "*";
+// Declared by us, so a browser never has to guess how to decode the bytes.
+const PREAMBLE = '<!doctype html>\n<meta charset="utf-8" />\n';
+// A certificate nests far less, and the parser's cost grows with depth.
+const MAX_DEPTH = 100;
 const words = (list: string) => list.split(/\s+/);
 
 // The parser gives these two their SVG capitals inside <svg>.
@@ -51,6 +55,7 @@ const EXTERNAL = /^\s*((https?|ftp|file):|\/\/)/i;
 
 function isSafeValueOf(name: string, value: string): boolean {
   if (name === "src") return IMAGE_SOURCE.test(value);
+  if (name === "charset") return /^utf-8$/i.test(value);
   return !PAINT.has(name) || isSafeValue(value);
 }
 
@@ -83,7 +88,16 @@ function attributesOf(
 }
 
 function options(note: Note): sanitizeHtml.IOptions {
+  let depth = 0;
   return {
+    // Thrown while parsing, so a deep paste stops costing time at once.
+    onOpenTag: () => {
+      depth += 1;
+      if (depth > MAX_DEPTH) throw new DomainError("too-large");
+    },
+    onCloseTag: () => {
+      depth -= 1;
+    },
     allowedTags: [...TAGS],
     allowedAttributes: {
       "*": [...GLOBAL, ...Object.values(OWN_ATTRIBUTES).flat()],
@@ -93,9 +107,8 @@ function options(note: Note): sanitizeHtml.IOptions {
     parseStyleAttributes: false,
     allowedSchemes: ["data"],
     allowProtocolRelative: false,
-    nestingLimit: 100,
-    // A meta tag left with nothing to say.
-    exclusiveFilter: (frame) => frame.tag === "meta" && !frame.attribs.charset,
+    // Its attributes are only reported; the one meta we need is in PREAMBLE.
+    exclusiveFilter: (frame) => frame.tag === "meta",
     nonTextTags: words(
       `script style textarea option xmp noscript iframe object noembed noframes
       template foreignobject foreignObject select math applet`,
@@ -129,7 +142,7 @@ export function sanitise(html: string): { html: string; removed: Removal[] } {
       (_, css: string) => `<style>${filterCss(css, note)}</style>`,
     )
     .trim();
-  const clean = `<!doctype html>\n${body}`;
+  const clean = `${PREAMBLE}${body}`;
   if (Buffer.byteLength(clean) > MAX_HTML_BYTES) {
     throw new DomainError("too-large");
   }

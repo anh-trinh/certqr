@@ -2,12 +2,31 @@ import { describe, expect, test } from "vitest";
 import { sanitise } from "./sanitise.ts";
 import { MAX_HTML_BYTES } from "./template.ts";
 
-const clean = (html: string) =>
-  sanitise(html).html.replace("<!doctype html>\n", "");
+const HEAD = '<!doctype html>\n<meta charset="utf-8" />\n';
+const clean = (html: string) => sanitise(html).html.replace(HEAD, "");
 
-test("starts with the doctype, so the renderer stays out of quirks mode", () => {
-  expect(sanitise("<!DOCTYPE html>\n<p>Hi</p>").html).toBe(
-    "<!doctype html>\n<p>Hi</p>",
+test("starts with the doctype and UTF-8, whatever the input says", () => {
+  expect(sanitise("<!DOCTYPE html>\n<p>Hi</p>").html).toBe(`${HEAD}<p>Hi</p>`);
+});
+
+test.each(["utf-8", "UTF-8"])("drops a %s meta silently", (charset) => {
+  expect(sanitise(`<meta charset="${charset}"><p>Hi</p>`)).toEqual({
+    html: `${HEAD}<p>Hi</p>`,
+    removed: [],
+  });
+});
+
+test("replaces any other charset and says so", () => {
+  expect(sanitise('<meta charset="iso-2022-jp"><p>Hi</p>')).toEqual({
+    html: `${HEAD}<p>Hi</p>`,
+    removed: [{ code: "removed-content", detail: "charset" }],
+  });
+});
+
+test("refuses tags nested deeper than a certificate needs", () => {
+  expect(() => sanitise("<div>".repeat(100))).not.toThrow();
+  expect(() => sanitise(`<svg>${"<g>".repeat(100)}`)).toThrow(
+    expect.objectContaining({ kind: "too-large" }),
   );
 });
 
@@ -16,7 +35,7 @@ test("keeps layout, text, field markers and data images", () => {
     '<div class="page" data-fit><h1>{{student_name}}</h1><img class="qr" src="{{qr_code}}" alt="QR" /><img src="data:image/png;base64,iVBORw0KGgo=" /></div>';
 
   expect(sanitise(html)).toEqual({
-    html: `<!doctype html>\n${html}`,
+    html: `${HEAD}${html}`,
     removed: [],
   });
 });
@@ -33,7 +52,7 @@ test("removes an external link and a script and says so", () => {
     '<link rel="stylesheet" href="https://fonts.example.test/css"><script>alert(1)</script><p>Hi</p>',
   );
 
-  expect(html).toBe("<!doctype html>\n<p>Hi</p>");
+  expect(html).toBe(`${HEAD}<p>Hi</p>`);
   expect(removed).toEqual([
     { code: "removed-external-resource", detail: "link" },
     { code: "removed-content", detail: "script" },
@@ -45,19 +64,17 @@ test("removes event handlers and external images", () => {
     '<div onclick="go()"><img src="https://img.example.test/a.png" alt="a"></div>',
   );
 
-  expect(html).toBe('<!doctype html>\n<div><img alt="a" /></div>');
+  expect(html).toBe(`${HEAD}<div><img alt="a" /></div>`);
   expect(removed).toEqual([
     { code: "removed-content", detail: "onclick" },
     { code: "removed-external-resource", detail: "img" },
   ]);
 });
 
-test("keeps only the charset of a meta tag", () => {
+test("drops a meta refresh", () => {
   expect(
-    clean(
-      '<meta charset="utf-8"><meta http-equiv="refresh" content="0;url=https://example.test">',
-    ),
-  ).toBe('<meta charset="utf-8" />');
+    clean('<meta http-equiv="refresh" content="0;url=https://example.test">'),
+  ).toBe("");
 });
 
 describe("CSS", () => {
@@ -66,7 +83,7 @@ describe("CSS", () => {
       '@page{size:A4 landscape;margin:0;}.a{background:radial-gradient(circle at 1% 2%, #fff 0 1mm, transparent 2mm);font-family:"Baloo 2";}@media print{.b{background-image:url("data:image/png;base64,iVBORw0KGgo=")!important;}}';
 
     expect(sanitise(`<style>${css}</style>`)).toEqual({
-      html: `<!doctype html>\n<style>${css}</style>`,
+      html: `${HEAD}<style>${css}</style>`,
       removed: [],
     });
   });
@@ -76,7 +93,7 @@ describe("CSS", () => {
       '<style>@import "https://a.example.test/x.css";@font-face{font-family:x;src:url(https://a.example.test/f.woff)}.a{color:red;background:url(https://a.example.test/b.png)}</style>',
     );
 
-    expect(html).toBe("<!doctype html>\n<style>.a{color:red;}</style>");
+    expect(html).toBe(`${HEAD}<style>.a{color:red;}</style>`);
     expect(removed).toEqual([
       { code: "removed-external-resource", detail: "@import" },
       { code: "removed-content", detail: "@font-face" },
@@ -111,10 +128,32 @@ describe("CSS", () => {
     ["font-family:'Nunito', sans-serif", "font-family:'Nunito', sans-serif;"],
     ["font:12pt Baloo 2", "font:12pt Baloo 2;"],
     ["font-family:inherit", "font-family:inherit;"],
+    ["font-family:var(--f)", "font-family:var(--f);"],
+    ["font:32px/normal Nunito", "font:32px/normal Nunito;"],
+    ["font:bold x-large Nunito", "font:bold x-large Nunito;"],
+    ["font:700 italic 12pt Nunito", "font:700 italic 12pt Nunito;"],
+    [
+      'font:700 clamp(1rem, 2vw, 2rem) "Baloo 2"',
+      'font:700 clamp(1rem, 2vw, 2rem) "Baloo 2";',
+    ],
+    [
+      "font:italic 700 12pt / normal Papyrus",
+      'font:italic 700 12pt / normal "Be Vietnam Pro";',
+    ],
   ])("turns %s into %s", (input, expected) => {
     expect(clean(`<style>p{${input}}</style>`)).toBe(
       `<style>p{${expected}}</style>`,
     );
+  });
+
+  test("keeps the selectors a certificate uses", () => {
+    const css =
+      '.tên>li:nth-child(2n+1)::after{color:red;}a[title="x y"],#q~*{color:red;}@media screen and (min-width: 10px){p+p{color:red;}}';
+
+    expect(sanitise(`<style>${css}</style>`)).toEqual({
+      html: `${HEAD}<style>${css}</style>`,
+      removed: [],
+    });
   });
 
   test("names the font it replaced", () => {
