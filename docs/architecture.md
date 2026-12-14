@@ -37,7 +37,7 @@ flowchart TB
     kms["KMS key\nECC_NIST_P256"]
     sqs["Render queue\nSQS and DLQ"]
     subgraph vpc["VPC, private subnets, no NAT"]
-      render["Render worker\nLambda container, Chromium"]
+      render["Render worker\nLambda zip, Chromium"]
     end
     files["Issued files\nS3 bucket: files\nversioning, lifecycle"]
     audit["Audit ledger\nS3 bucket: audit\nObject Lock, hashes only"]

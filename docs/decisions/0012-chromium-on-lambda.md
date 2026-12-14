@@ -31,3 +31,16 @@ Chosen option: **Headless Chromium on Lambda (`@sparticuz/chromium` with `puppet
 
 - Good, because it renders the arbitrary CSS of AI-made templates.
 - Bad, because the SSRF risk must be handled by design: no internet route, and every request except `data:` URLs blocked.
+
+## Amendment (15 December 2026): zip package, not a container image
+
+The render function ships as a zip on x86_64, built by `NodejsFunction` with `@sparticuz/chromium` 158.0.1 and `puppeteer-core` 26.0.0 installed as packages. The two versions move together.
+
+- No ECR repository, image build or image scanning is needed, and the function fits the zip size limit.
+- x86_64 because the npm package of `@sparticuz/chromium` ships x64 binaries only.
+- The launch arguments of `@sparticuz/chromium` that turn off web security and allow mixed content are removed.
+- Chromium is also given a proxy that does not exist. The SSRF tests showed that it opens a TCP connection for a frame, an object or a meta refresh before request interception can refuse it.
+
+Residual risks: Chromium runs without its own sandbox on Lambda, so the isolated subnets and the narrow IAM role are the containment. DNS queries still go to the VPC resolver.
+
+Cold and warm render times are measured after the dev deploy with `node services/render/scripts/measure-render.mjs`.
