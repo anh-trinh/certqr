@@ -20,25 +20,42 @@ export interface NewTemplate {
   html: string;
 }
 
-export function parseNewTemplate(input: unknown): NewTemplate {
+// The body of a request with exactly these keys, all of them strings.
+function strings<Key extends string>(
+  input: unknown,
+  keys: Key[],
+): Record<Key, string> {
   if (typeof input !== "object" || input === null) {
     throw new DomainError("invalid");
   }
-  const { name, html, ...extra } = input as Record<string, unknown>;
+  const body = input as Record<string, unknown>;
   if (
-    typeof name !== "string" ||
-    typeof html !== "string" ||
-    Object.keys(extra).length > 0 ||
-    name.trim() === "" ||
-    [...name].length > MAX_NAME_LENGTH ||
-    html === ""
+    Object.keys(body).length !== keys.length ||
+    keys.some((key) => typeof body[key] !== "string")
   ) {
     throw new DomainError("invalid");
   }
+  return body as Record<Key, string>;
+}
+
+function sized(html: string): string {
+  if (html === "") throw new DomainError("invalid");
   if (Buffer.byteLength(html) > MAX_HTML_BYTES) {
     throw new DomainError("too-large");
   }
-  return { name: name.trim(), html };
+  return html;
+}
+
+export function parseNewTemplate(input: unknown): NewTemplate {
+  const { name, html } = strings(input, ["name", "html"]);
+  if (name.trim() === "" || [...name].length > MAX_NAME_LENGTH) {
+    throw new DomainError("invalid");
+  }
+  return { name: name.trim(), html: sized(html) };
+}
+
+export function parseHtml(input: unknown): string {
+  return sized(strings(input, ["html"]).html);
 }
 
 export function hashOf(html: string): string {

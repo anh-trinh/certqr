@@ -137,6 +137,7 @@ export class ApiStack extends Stack {
     const templates = "/api/workspaces/{workspaceId}/templates";
     const versions = `${templates}/{templateId}/versions`;
     addRoute("CreateTemplate", POST, templates);
+    addRoute("CheckTemplate", POST, `${templates}/check`);
     addRoute("AddTemplateVersion", POST, versions);
     addRoute("ListTemplates", GET, templates);
     addRoute("GetTemplateVersion", GET, `${versions}/{version}`);
