@@ -4,9 +4,12 @@ import { jsonBody } from "../http/json-body.ts";
 import { DomainError } from "../shared/domain/errors.ts";
 import { callerSub, workspaceGuard } from "../workspaces/access.ts";
 import type { MembershipReader } from "../workspaces/domain/repository.ts";
+import { check } from "./domain/check.ts";
 import type { TemplateRepository } from "./domain/repository.ts";
+import { sanitise } from "./domain/sanitise.ts";
 import {
   fieldsOf,
+  parseHtml,
   parseNewTemplate,
   type TemplateVersion,
 } from "./domain/template.ts";
@@ -67,7 +70,7 @@ export function templateRoutes({
     const createdAt = now().toISOString();
     const saved = await templates.save(
       { workspaceId, templateId, name, createdAt },
-      html,
+      sanitise(html).html,
       version,
     );
     return new Created({ id: templateId, version: saved.version });
@@ -116,6 +119,13 @@ export function templateRoutes({
     };
   };
 
+  // Saves nothing, but only an author has a use for it.
+  const checkHtml: Route = async (event) => {
+    await guard(event, "templates:create");
+    const clean = sanitise(parseHtml(jsonBody(event)));
+    return { html: clean.html, findings: check(clean) };
+  };
+
   const root = "/api/workspaces/{workspaceId}/templates";
   return {
     "GET /api/library": library,
@@ -123,5 +133,6 @@ export function templateRoutes({
     [`POST ${root}/{templateId}/versions`]: addVersion,
     [`GET ${root}`]: list,
     [`GET ${root}/{templateId}/versions/{version}`]: read,
+    [`POST ${root}/check`]: checkHtml,
   };
 }

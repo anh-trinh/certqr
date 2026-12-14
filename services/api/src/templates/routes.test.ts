@@ -18,6 +18,10 @@ const CREATE = `POST ${ROOT}`;
 const ADD = `POST ${ROOT}/{templateId}/versions`;
 const LIST = `GET ${ROOT}`;
 const READ = `GET ${ROOT}/{templateId}/versions/{version}`;
+const CHECK = `POST ${ROOT}/check`;
+// What a save keeps of the default body.
+const HEAD = '<!doctype html>\n<meta charset="utf-8" />\n';
+const STORED = `${HEAD}<p>{{student_name}}</p>`;
 
 beforeEach(() => {
   vi.stubEnv("POWERTOOLS_DEV", "true");
@@ -118,6 +122,7 @@ test("has no route that changes or removes a version", () => {
     ADD,
     LIST,
     READ,
+    CHECK,
   ]);
 });
 
@@ -138,8 +143,8 @@ test("a second save creates v2 and leaves v1 unchanged", async () => {
     version: 1,
     name: "Space",
     createdAt: CREATED_AT,
-    hash: hashOf("<p>{{student_name}}</p>"),
-    html: "<p>{{student_name}}</p>",
+    hash: hashOf(STORED),
+    html: STORED,
     fields: ["student_name"],
   });
   await expect(call(LIST)).resolves.toEqual({
@@ -152,10 +157,14 @@ test("a second save creates v2 and leaves v1 unchanged", async () => {
           versions: [
             {
               version: 1,
-              hash: hashOf("<p>{{student_name}}</p>"),
+              hash: hashOf(STORED),
               createdAt: CREATED_AT,
             },
-            { version: 2, hash: hashOf("<p>new</p>"), createdAt: CREATED_AT },
+            {
+              version: 2,
+              hash: hashOf(`${HEAD}<p>new</p>`),
+              createdAt: CREATED_AT,
+            },
           ],
         },
       ],
@@ -188,7 +197,7 @@ describe.each([
   });
 });
 
-test.each([CREATE, ADD, LIST, READ])(
+test.each([CREATE, ADD, LIST, READ, CHECK])(
   "%s answers 404 to another tenant and touches nothing",
   async (routeKey) => {
     const { templates, call } = setup("owner");
@@ -222,6 +231,62 @@ test("answers 404 to a new version under a malformed templateId", async () => {
 
   expect(status).toBe(404);
   expect(templates.list).not.toHaveBeenCalled();
+});
+
+test("saves the sanitised HTML, not what was pasted", async () => {
+  const { templates, call } = setup();
+
+  await call(CREATE, {
+    input: { name: "Space", html: '<p onclick="go()">Hi</p><script></script>' },
+  });
+
+  expect(templates.save.mock.calls[0]![1]).toBe(`${HEAD}<p>Hi</p>`);
+});
+
+test("checks HTML and saves nothing", async () => {
+  const { templates, call } = setup();
+
+  const result = await call(CHECK, {
+    input: { html: "<p data-fit>{{student_name}}</p><script></script>" },
+  });
+
+  expect(result).toEqual({
+    status: 200,
+    body: {
+      html: `${HEAD}<p data-fit>{{student_name}}</p>`,
+      findings: [
+        { code: "removed-content", fix: "accept-removal", detail: "script" },
+        { code: "missing-a4", fix: "add-a4-page" },
+        { code: "missing-qr-code", fix: "add-qr-bottom-right" },
+      ],
+    },
+  });
+  expect(templates.save).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["owner", 200],
+  ["editor", 200],
+  ["issuer", 403],
+  ["viewer", 403],
+] as const)("answers the %s %i on a check", async (role, expected) => {
+  const { call } = setup(role);
+
+  await expect(
+    call(CHECK, { input: { html: "<p></p>" } }),
+  ).resolves.toMatchObject({ status: expected });
+});
+
+test.each([
+  ["no HTML", {}, 400],
+  ["an extra property", { html: "<p></p>", name: "n" }, 400],
+  ["HTML over 300 KB", { html: "a".repeat(300 * 1024 + 1) }, 413],
+])("refuses a check with %s", async (_, input, expected) => {
+  const { call } = setup();
+
+  await expect(call(CHECK, { input })).resolves.toMatchObject({
+    status: expected,
+  });
 });
 
 test("lists the library for any signed-in user", async () => {

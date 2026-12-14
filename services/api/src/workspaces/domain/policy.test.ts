@@ -54,6 +54,7 @@ const OPERATIONS: Record<string, Action | "caller"> = {
   [`DELETE ${WS}/invites/{inviteId}`]: "invites:revoke",
   [`GET ${WS}/templates`]: "templates:list",
   [`POST ${WS}/templates`]: "templates:create",
+  [`POST ${WS}/templates/check`]: "templates:create",
   [`POST ${WS}/templates/{templateId}/versions`]: "templates:create",
   [`GET ${WS}/templates/{templateId}/versions/{version}`]: "templates:list",
   [`GET ${WS}/classes`]: "classes:list",

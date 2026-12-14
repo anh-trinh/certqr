@@ -59,6 +59,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
         "POST /api/workspaces",
         "POST /api/workspaces/{workspaceId}/invites",
         "POST /api/workspaces/{workspaceId}/templates",
+        "POST /api/workspaces/{workspaceId}/templates/check",
         "POST /api/workspaces/{workspaceId}/templates/{templateId}/versions",
       ]);
       // A key that differs between the two lists would answer 404 after deploy.

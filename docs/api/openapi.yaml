@@ -237,6 +237,41 @@ paths:
         "201": { $ref: "#/components/responses/Created" }
         default: { $ref: "#/components/responses/Error" }
 
+  /workspaces/{workspaceId}/templates/check:
+    parameters: [{ $ref: "#/components/parameters/WorkspaceId" }]
+    post:
+      summary: Sanitise and check HTML without saving it (editor or owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [html]
+              properties:
+                html: { type: string, minLength: 1, maxLength: 307200 }
+      responses:
+        "200":
+          description: What a save would store, and what is left to fix (at most 20 findings of each code)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [html, findings]
+                properties:
+                  html: { type: string }
+                  findings:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, fix]
+                      properties:
+                        code: { type: string }
+                        fix: { type: string }
+                        detail: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+
   /workspaces/{workspaceId}/templates/{templateId}/versions:
     parameters:
       - { $ref: "#/components/parameters/WorkspaceId" }
