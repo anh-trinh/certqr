@@ -1,0 +1,141 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Browser, HTTPRequest, Page } from "puppeteer-core";
+import { fill } from "./domain/fill.ts";
+
+export type Format = "png" | "pdf";
+
+export interface RenderDependencies {
+  browser: Browser;
+  fontsDir: string;
+}
+
+export interface Rendered {
+  bytes: Uint8Array;
+  // Requests the template asked for and did not get.
+  blocked: number;
+}
+
+// A4 landscape at 96 dpi; the PNG has twice the pixels, for print.
+const VIEWPORT = { width: 1123, height: 794, deviceScaleFactor: 2 };
+const LOAD_TIMEOUT_MS = 10_000;
+
+// Our script, run through the debugger, so it works with page scripts off. A
+// string, because this package compiles without the DOM types.
+export const FIT_NAMES = `(async () => {
+  await document.fonts.ready;
+  for (const element of document.querySelectorAll("[data-fit]")) {
+    const parent = element.parentElement;
+    const around = getComputedStyle(parent);
+    const room = parent.clientWidth - parseFloat(around.paddingLeft) - parseFloat(around.paddingRight);
+    let size = parseFloat(getComputedStyle(element).fontSize);
+    const isWide = () => (room > 0 && element.offsetWidth > room) || (element.clientWidth > 0 && element.scrollWidth > element.clientWidth);
+    while (size > 8 && isWide()) {
+      size -= 1;
+      element.style.setProperty("font-size", size + "px", "important");
+    }
+  }
+})()`;
+
+const fontStyles = new Map<string, Promise<string>>();
+
+// The house fonts as data URLs, the only kind of address a page may load.
+async function readFontStyle(dir: string): Promise<string> {
+  const css = await readFile(join(dir, "fonts.css"), "utf8");
+  const files = [
+    ...new Set([...css.matchAll(/url\("([\w.-]+)"\)/g)].map((m) => m[1]!)),
+  ];
+  const urls = new Map(
+    await Promise.all(
+      files.map(async (file) => {
+        const bytes = await readFile(join(dir, file));
+        const url = `data:font/woff2;base64,${bytes.toString("base64")}`;
+        return [file, url] as const;
+      }),
+    ),
+  );
+  const inlined = css.replace(
+    /url\("([\w.-]+)"\)/g,
+    (_, file: string) => `url("${urls.get(file)!}")`,
+  );
+  return `<style>${inlined}</style>`;
+}
+
+function fontStyle(dir: string): Promise<string> {
+  const style = fontStyles.get(dir) ?? readFontStyle(dir);
+  fontStyles.set(dir, style);
+  return style;
+}
+
+// After the doctype: before it, the page would draw in quirks mode.
+function withFonts(html: string, style: string): string {
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html)?.[0] ?? "";
+  return `${doctype}${style}${html.slice(doctype.length)}`;
+}
+
+// Scripts off and every address but data: refused, before any HTML loads.
+async function lockDown(page: Page, onBlocked: () => void): Promise<void> {
+  await page.setJavaScriptEnabled(false);
+  await page.setRequestInterception(true);
+  page.on("request", (request: HTTPRequest) => {
+    const isData = request.url().startsWith("data:");
+    if (!isData) onBlocked();
+    // It fails only for a page already closed. A request left open would
+    // instead time out the load, which does surface.
+    void (isData ? request.continue() : request.abort()).catch(() => undefined);
+  });
+}
+
+async function draw(page: Page, format: Format): Promise<Uint8Array> {
+  if (format === "png") return page.screenshot({ type: "png" });
+  return page.pdf({
+    format: "A4",
+    landscape: true,
+    printBackground: true,
+    timeout: LOAD_TIMEOUT_MS,
+  });
+}
+
+export async function render(
+  templateHtml: string,
+  values: Record<string, string>,
+  format: Format,
+  { browser, fontsDir }: RenderDependencies,
+): Promise<Rendered> {
+  const html = withFonts(fill(templateHtml, values), await fontStyle(fontsDir));
+  // Its own context, so nothing is left over for the next certificate.
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    let blocked = 0;
+    await page.setViewport(VIEWPORT);
+    await lockDown(page, () => (blocked += 1));
+    // Names must be measured in the media they are drawn in.
+    if (format === "pdf") await page.emulateMediaType("print");
+    await page.setContent(html, {
+      waitUntil: "load",
+      timeout: LOAD_TIMEOUT_MS,
+    });
+    await page.evaluate(FIT_NAMES);
+    return { bytes: await draw(page, format), blocked };
+  } finally {
+    await context.close();
+  }
+}
+
+// Chromium's Lambda arguments turn these protections off; we keep them on.
+const INSECURE_ARGS = new Set([
+  "--disable-web-security",
+  "--allow-running-insecure-content",
+]);
+// Interception comes too late for the socket Chromium opens ahead of a frame
+// or a redirect. A proxy that is not there leaves it nowhere to connect, and
+// <-loopback> stops local and link-local addresses skipping the proxy.
+const NO_NETWORK_ARGS = [
+  "--proxy-server=http://127.0.0.1:9",
+  "--proxy-bypass-list=<-loopback>",
+];
+
+export function safeArgs(args: string[]): string[] {
+  return [...args.filter((arg) => !INSECURE_ARGS.has(arg)), ...NO_NETWORK_ARGS];
+}

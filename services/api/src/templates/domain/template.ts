@@ -4,7 +4,7 @@ import { DomainError } from "../../shared/domain/errors.ts";
 // The limit of T14 in docs/threat-model.md.
 export const MAX_HTML_BYTES = 300 * 1024;
 const MAX_NAME_LENGTH = 100;
-const FIELD = /\{\{\s*([a-z_]+)\s*\}\}/g;
+export const FIELD = /\{\{\s*([a-z_]+)\s*\}\}/g;
 
 export interface TemplateVersion {
   workspaceId: string;
