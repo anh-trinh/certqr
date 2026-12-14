@@ -202,6 +202,13 @@ paths:
         "204": { description: Accepted }
         default: { $ref: "#/components/responses/Error" }
 
+  /library:
+    get:
+      summary: List the built-in templates
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        default: { $ref: "#/components/responses/Error" }
+
   /workspaces/{workspaceId}/templates:
     parameters: [{ $ref: "#/components/parameters/WorkspaceId" }]
     get:
@@ -223,10 +230,73 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 100 }
                 html:
                   type: string
-                  maxLength: 200000
-                  description: Estimate of a generous template; bounds the oversized paste case.
+                  minLength: 1
+                  maxLength: 307200
+                  description: At most 307200 bytes of UTF-8 (T14); more answers 413.
       responses:
         "201": { $ref: "#/components/responses/Created" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/templates/{templateId}/versions:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - {
+          name: templateId,
+          in: path,
+          required: true,
+          schema: { type: string, format: uuid },
+        }
+    post:
+      summary: Save a new version of a template (editor or owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, html]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                html: { type: string, minLength: 1, maxLength: 307200 }
+      responses:
+        "201": { $ref: "#/components/responses/Created" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/templates/{templateId}/versions/{version}:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - {
+          name: templateId,
+          in: path,
+          required: true,
+          schema: { type: string, format: uuid },
+        }
+      - {
+          name: version,
+          in: path,
+          required: true,
+          schema: { type: integer, minimum: 1 },
+        }
+    get:
+      summary: Read one saved version
+      responses:
+        "200":
+          description: The version
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version, name, createdAt, hash, html, fields]
+                properties:
+                  id: { type: string }
+                  version: { type: integer }
+                  name: { type: string }
+                  createdAt: { type: string, format: date-time }
+                  hash:
+                    { type: string, description: SHA-256 of the HTML in hex. }
+                  html: { type: string }
+                  fields: { type: array, items: { type: string } }
         default: { $ref: "#/components/responses/Error" }
 
   /workspaces/{workspaceId}/classes:

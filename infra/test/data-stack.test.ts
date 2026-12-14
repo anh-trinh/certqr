@@ -1,4 +1,4 @@
-import { Template } from "aws-cdk-lib/assertions";
+import { Match, Template } from "aws-cdk-lib/assertions";
 import { describe, expect, test } from "vitest";
 import { AppStage } from "../lib/app-stage.ts";
 import { createApp } from "../lib/app.ts";
@@ -108,3 +108,78 @@ test(
   },
   TIMEOUT_MS,
 );
+
+describe.each(DEPLOY_ENVIRONMENTS)("the %s templates bucket", (environment) => {
+  const template = Template.fromStack(stageFor(environment).data);
+
+  test("is private, versioned and named after its environment", () => {
+    template.hasResourceProperties("AWS::S3::Bucket", {
+      BucketName: `certqr-${environment}-templates-778355769242`,
+      VersioningConfiguration: { Status: "Enabled" },
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      },
+    });
+  });
+
+  test("refuses requests without TLS", () => {
+    template.hasResourceProperties("AWS::S3::BucketPolicy", {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Effect: "Deny",
+            Condition: { Bool: { "aws:SecureTransport": "false" } },
+          }),
+        ]),
+      },
+    });
+  });
+
+  test("refuses to overwrite a workspace object", () => {
+    template.hasResourceProperties("AWS::S3::BucketPolicy", {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Effect: "Deny",
+            Action: "s3:PutObject",
+            Condition: { Null: { "s3:if-none-match": "true" } },
+          }),
+        ]),
+      },
+    });
+  });
+
+  test("refuses to delete a workspace object", () => {
+    template.hasResourceProperties("AWS::S3::BucketPolicy", {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Effect: "Deny",
+            Action: ["s3:DeleteObject", "s3:DeleteObjectVersion"],
+          }),
+        ]),
+      },
+    });
+  });
+
+  test("receives the library templates under library/", () => {
+    template.hasResourceProperties("Custom::CDKBucketDeployment", {
+      DestinationBucketKeyPrefix: "library/",
+    });
+  });
+
+  test("keeps the copy function logs for 30 days", () => {
+    template.hasResourceProperties("AWS::Logs::LogGroup", {
+      RetentionInDays: 30,
+    });
+  });
+
+  test("is kept in prod only", () => {
+    template.hasResource("AWS::S3::Bucket", {
+      DeletionPolicy: environment === "prod" ? "Retain" : "Delete",
+    });
+  });
+});

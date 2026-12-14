@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { hasStrings, type Api } from "../api.ts";
 import { SOMETHING_WRONG, TextField } from "../forms.tsx";
 
@@ -12,7 +12,8 @@ function InviteLink({ link }: { link: string }) {
   const [copied, setCopied] = useState("");
   const field = useRef<HTMLInputElement>(null);
 
-  useEffect(() => field.current?.focus(), []);
+  // Layout effect: focus moves in the commit that shows the field, not later.
+  useLayoutEffect(() => field.current?.focus(), []);
 
   async function copy(): Promise<void> {
     try {

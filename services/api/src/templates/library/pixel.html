@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Certificate: Pixel quest</title>
+    <style>
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        width: 297mm;
+        height: 210mm;
+        overflow: hidden;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        font-family: "Nunito";
+        color: #1b1b2f;
+      }
+      .page {
+        width: 297mm;
+        height: 210mm;
+        padding: 10mm;
+        background: conic-gradient(
+            #ffd23f 25%,
+            #ffb627 0 50%,
+            #ffd23f 0 75%,
+            #ffb627 0
+          )
+          0 0 / 12mm 12mm;
+      }
+      .frame {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        background: #fff;
+        border: 2.5mm solid #1b1b2f;
+        box-shadow: inset 0 0 0 2.5mm #3a86ff;
+        padding: 9mm 14mm;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13pt;
+        font-weight: 800;
+      }
+      header div {
+        display: flex;
+        align-items: center;
+        gap: 4mm;
+      }
+      .logo {
+        width: 17mm;
+        height: 17mm;
+        object-fit: contain;
+      }
+      .hearts {
+        width: 44mm;
+        height: 12mm;
+      }
+      h1 {
+        font-family: "Be Vietnam Pro";
+        font-size: 34pt;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 1mm;
+        color: #3a86ff;
+        margin-top: 6mm;
+        line-height: 1.2;
+      }
+      .student {
+        font-family: "Be Vietnam Pro";
+        font-size: 46pt;
+        font-weight: 800;
+        white-space: nowrap;
+        line-height: 1.35;
+        align-self: flex-start;
+        background: linear-gradient(transparent 68%, #ffd23f 0);
+        padding: 0 3mm;
+      }
+      main p {
+        font-size: 15pt;
+        line-height: 1.6;
+        margin-top: 3mm;
+      }
+      .skills {
+        align-self: flex-start;
+        border: 1mm solid #1b1b2f;
+        box-shadow: 2mm 2mm 0 #ff4d6d;
+        padding: 1mm 5mm;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+      }
+      footer {
+        margin-top: auto;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        font-size: 12pt;
+      }
+      .sign {
+        border-top: 1mm solid #1b1b2f;
+        padding-top: 2mm;
+        min-width: 62mm;
+      }
+      .verify {
+        text-align: center;
+        font-size: 8pt;
+      }
+      .qr {
+        display: block;
+        width: 28mm;
+        height: 28mm;
+        margin: 0 auto 1mm;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="frame">
+        <header>
+          <div>
+            <img class="logo" src="{{org_logo}}" alt="" /><span
+              >{{org_name}}</span
+            >
+          </div>
+          <svg
+            class="hearts"
+            viewBox="0 0 26 6"
+            shape-rendering="crispEdges"
+            aria-hidden="true"
+          >
+            <path
+              fill="#ff4d6d"
+              d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1zM10 0h2v1h1V0h2v1h1v2h-1v1h-1v1h-1v1h-1V5h-1V4h-1V3H9V1h1zM19 0h2v1h1V0h2v1h1v2h-1v1h-1v1h-1v1h-1V5h-1V4h-1V3h-1V1h1z"
+            />
+          </svg>
+        </header>
+        <main>
+          <h1>Level complete</h1>
+          <p>Player</p>
+          <div class="student">{{student_name}}</div>
+          <p>
+            cleared <strong>{{course_name}}</strong> with the project
+            <strong>{{project_title}}</strong>.
+          </p>
+          <p class="skills">New skills: {{skills}}</p>
+        </main>
+        <footer>
+          <div class="sign">{{teacher_name}}<br />Teacher</div>
+          <div class="sign">{{issue_date}}<br />Date of issue</div>
+          <div class="verify">
+            <img
+              class="qr"
+              src="{{qr_code}}"
+              alt="QR code to verify this certificate"
+            />{{cert_id}}
+          </div>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>

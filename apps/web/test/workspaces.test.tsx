@@ -125,6 +125,23 @@ describe("the workspaces list", () => {
     ).toBeDefined();
   });
 
+  test("has the heading focused as soon as it appears", async () => {
+    api({ "GET /api/workspaces": [[200, { items: [] }]] });
+    // Looks in the same task as the commit, before React runs passive effects.
+    let focused: Element | null = null;
+    const observer = new MutationObserver(() => {
+      if (!screen.queryByRole("heading", { name: "Your workspaces" })) return;
+      observer.disconnect();
+      focused = document.activeElement;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    await show();
+
+    const title = await heading("Your workspaces");
+    expect(focused).toBe(title);
+  });
+
   test("moves focus to the page heading and names the tab", async () => {
     api({ "GET /api/workspaces": [[200, { items: [] }]] });
     await show();
@@ -290,6 +307,31 @@ describe("inviting", () => {
     );
     // Shown once: never kept where another page could read it.
     expect(JSON.stringify(window.sessionStorage)).not.toContain("fake-invite");
+  });
+
+  test("has the link focused and selected as soon as it appears", async () => {
+    detail({ [INVITES]: CREATED });
+    await show("/workspaces/ws-1");
+    // Looks in the same task as the commit, before React runs passive effects.
+    let focused: Element | null = null;
+    let selected = "";
+    const observer = new MutationObserver(() => {
+      const field = screen.queryByLabelText<HTMLInputElement>("Invite link");
+      if (!field) return;
+      observer.disconnect();
+      focused = document.activeElement;
+      selected = field.value.slice(
+        field.selectionStart ?? 0,
+        field.selectionEnd ?? 0,
+      );
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    await invite();
+
+    const field = await screen.findByLabelText("Invite link");
+    expect(focused).toBe(field);
+    expect(selected).toBe(LINK);
   });
 
   test("copies the link and says so", async () => {
