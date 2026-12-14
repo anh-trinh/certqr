@@ -47,6 +47,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       const deployed = routes.map((route) => route.Properties.RouteKey).sort();
       expect(deployed).toEqual([
         "DELETE /api/workspaces/{workspaceId}/invites/{inviteId}",
+        "GET /api/library",
         "GET /api/me",
         "GET /api/workspaces",
         "GET /api/workspaces/{workspaceId}",

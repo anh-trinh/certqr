@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Certificate: Jungle trail</title>
+    <style>
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        width: 297mm;
+        height: 210mm;
+        overflow: hidden;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        font-family: "Be Vietnam Pro";
+        color: #1f3d2b;
+      }
+      .page {
+        position: relative;
+        width: 297mm;
+        height: 210mm;
+        padding: 10mm;
+        background: #fdf6e3;
+      }
+      .leaves {
+        position: absolute;
+        width: 62mm;
+        height: 62mm;
+      }
+      .top {
+        top: 0;
+        right: 0;
+      }
+      .bottom {
+        bottom: 0;
+        left: 0;
+        transform: rotate(180deg);
+      }
+      .frame {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        height: 100%;
+        border: 2mm solid #2f7d4a;
+        border-radius: 14mm;
+        padding: 8mm 14mm;
+        text-align: center;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 4mm;
+        font-size: 13pt;
+        font-weight: 700;
+      }
+      .logo {
+        width: 17mm;
+        height: 17mm;
+        object-fit: contain;
+      }
+      h1 {
+        font-family: "Baloo 2";
+        font-size: 36pt;
+        color: #2f7d4a;
+        margin-top: 3mm;
+        line-height: 1.2;
+      }
+      .student {
+        font-family: "Baloo 2";
+        font-size: 46pt;
+        color: #c2541b;
+        white-space: nowrap;
+        line-height: 1.3;
+      }
+      main p {
+        font-size: 13pt;
+        line-height: 1.7;
+        margin-top: 2mm;
+      }
+      .skills {
+        display: inline-block;
+        background: #e3efd3;
+        border-radius: 8mm;
+        padding: 1mm 6mm;
+      }
+      footer {
+        align-self: stretch;
+        margin-top: auto;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        font-size: 11pt;
+      }
+      .sign {
+        border-top: 0.5mm dotted #2f7d4a;
+        padding-top: 2mm;
+        min-width: 62mm;
+      }
+      .verify {
+        font-size: 8pt;
+      }
+      .qr {
+        display: block;
+        width: 28mm;
+        height: 28mm;
+        margin: 0 auto 1mm;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <svg class="leaves top" viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M100 0C62 2 44 18 40 44c28 0 52-14 60-44Z" fill="#2f7d4a" />
+        <path d="M100 8C80 26 76 46 84 66c14-12 20-30 16-58Z" fill="#6aa84f" />
+        <path d="M86 0C66 0 52 6 44 18c18 6 34 0 42-18Z" fill="#9bc25b" />
+      </svg>
+      <svg class="leaves bottom" viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M100 0C62 2 44 18 40 44c28 0 52-14 60-44Z" fill="#2f7d4a" />
+        <path d="M100 8C80 26 76 46 84 66c14-12 20-30 16-58Z" fill="#6aa84f" />
+      </svg>
+      <div class="frame">
+        <header>
+          <img class="logo" src="{{org_logo}}" alt="" /><span
+            >{{org_name}}</span
+          >
+        </header>
+        <main>
+          <h1>Jungle code explorer</h1>
+          <p>Well done to</p>
+          <div class="student">{{student_name}}</div>
+          <p>
+            who found the way through <strong>{{course_name}}</strong><br />and
+            built <strong>{{project_title}}</strong>.
+          </p>
+          <p class="skills">{{skills}}</p>
+        </main>
+        <footer>
+          <div class="sign">{{teacher_name}}<br />Teacher</div>
+          <div class="sign">{{issue_date}}<br />Date of issue</div>
+          <div class="verify">
+            <img
+              class="qr"
+              src="{{qr_code}}"
+              alt="QR code to verify this certificate"
+            />{{cert_id}}
+          </div>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>

@@ -133,6 +133,7 @@ export class ApiStack extends Stack {
     addRoute("ListInvites", GET, invites);
     addRoute("RevokeInvite", DELETE, `${invites}/{inviteId}`);
     addRoute("AcceptInvite", POST, "/api/invites/accept");
+    addRoute("ListLibrary", GET, "/api/library");
     const templates = "/api/workspaces/{workspaceId}/templates";
     const versions = `${templates}/{templateId}/versions`;
     addRoute("CreateTemplate", POST, templates);

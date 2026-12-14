@@ -1,12 +1,19 @@
+import { fileURLToPath } from "node:url";
 import {
   RemovalPolicy,
   Stack,
   aws_dynamodb as dynamodb,
   aws_iam as iam,
+  aws_logs as logs,
   aws_s3 as s3,
+  aws_s3_deployment as s3deploy,
 } from "aws-cdk-lib";
 import type { Construct } from "constructs";
 import { config, type DeployEnvironment } from "./config.ts";
+
+const LIBRARY_DIR = fileURLToPath(
+  new URL("../../services/api/src/templates/library", import.meta.url),
+);
 
 function stringKey(name: string): dynamodb.Attribute {
   return { name, type: dynamodb.AttributeType.STRING };
@@ -60,5 +67,15 @@ export class DataStack extends Stack {
         conditions: { Null: { "s3:if-none-match": "true" } },
       }),
     );
+    new s3deploy.BucketDeployment(this, "Library", {
+      sources: [s3deploy.Source.asset(LIBRARY_DIR, { exclude: ["*.ts"] })],
+      // The cast: aws-cdk-lib's types do not allow exactOptionalPropertyTypes.
+      destinationBucket: templates as s3.IBucket,
+      destinationKeyPrefix: "library/",
+      logGroup: new logs.LogGroup(this, "LibraryLogs", {
+        retention: logs.RetentionDays.ONE_MONTH,
+        removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+      }),
+    });
   }
 }

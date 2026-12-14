@@ -2,7 +2,7 @@ import type { Logger } from "@aws-lambda-powertools/logger";
 import { Created, type ApiEvent, type Route } from "../http/http-handler.ts";
 import { jsonBody } from "../http/json-body.ts";
 import { DomainError } from "../shared/domain/errors.ts";
-import { workspaceGuard } from "../workspaces/access.ts";
+import { callerSub, workspaceGuard } from "../workspaces/access.ts";
 import type { MembershipReader } from "../workspaces/domain/repository.ts";
 import type { TemplateRepository } from "./domain/repository.ts";
 import {
@@ -10,6 +10,7 @@ import {
   parseNewTemplate,
   type TemplateVersion,
 } from "./domain/template.ts";
+import { LIBRARY } from "./library/library.ts";
 
 const TEMPLATE_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -72,6 +73,12 @@ export function templateRoutes({
     return new Created({ id: templateId, version: saved.version });
   }
 
+  // No workspace, so no role to check: the same list for every signed-in user.
+  const library: Route = (event) => {
+    callerSub(event);
+    return Promise.resolve({ items: LIBRARY });
+  };
+
   const create: Route = async (event) => {
     const { workspaceId } = await guard(event, "templates:create");
     return store(event, workspaceId, newId(), 1);
@@ -111,6 +118,7 @@ export function templateRoutes({
 
   const root = "/api/workspaces/{workspaceId}/templates";
   return {
+    "GET /api/library": library,
     [`POST ${root}`]: create,
     [`POST ${root}/{templateId}/versions`]: addVersion,
     [`GET ${root}`]: list,

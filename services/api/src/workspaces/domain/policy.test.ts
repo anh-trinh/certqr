@@ -46,6 +46,7 @@ const OPERATIONS: Record<string, Action | "caller"> = {
   "GET /workspaces": "caller",
   "POST /workspaces": "caller",
   "POST /invites/accept": "caller",
+  "GET /library": "caller",
   [`GET ${WS}`]: "workspace:read",
   [`GET ${WS}/members`]: "members:list",
   [`GET ${WS}/invites`]: "invites:list",

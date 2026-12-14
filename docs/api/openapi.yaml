@@ -202,6 +202,13 @@ paths:
         "204": { description: Accepted }
         default: { $ref: "#/components/responses/Error" }
 
+  /library:
+    get:
+      summary: List the built-in templates
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        default: { $ref: "#/components/responses/Error" }
+
   /workspaces/{workspaceId}/templates:
     parameters: [{ $ref: "#/components/parameters/WorkspaceId" }]
     get:

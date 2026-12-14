@@ -152,6 +152,18 @@ describe.each(DEPLOY_ENVIRONMENTS)("the %s templates bucket", (environment) => {
     });
   });
 
+  test("receives the library templates under library/", () => {
+    template.hasResourceProperties("Custom::CDKBucketDeployment", {
+      DestinationBucketKeyPrefix: "library/",
+    });
+  });
+
+  test("keeps the copy function logs for 30 days", () => {
+    template.hasResourceProperties("AWS::Logs::LogGroup", {
+      RetentionInDays: 30,
+    });
+  });
+
   test("is kept in prod only", () => {
     template.hasResource("AWS::S3::Bucket", {
       DeletionPolicy: environment === "prod" ? "Retain" : "Delete",

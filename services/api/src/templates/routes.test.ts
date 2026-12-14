@@ -112,7 +112,13 @@ function setup(role: Role = "editor") {
 }
 
 test("has no route that changes or removes a version", () => {
-  expect(Object.keys(setup().routes)).toEqual([CREATE, ADD, LIST, READ]);
+  expect(Object.keys(setup().routes)).toEqual([
+    "GET /api/library",
+    CREATE,
+    ADD,
+    LIST,
+    READ,
+  ]);
 });
 
 test("a second save creates v2 and leaves v1 unchanged", async () => {
@@ -215,6 +221,24 @@ test("answers 404 to a new version under a malformed templateId", async () => {
   const { status } = await call(ADD, { templateId: "x" });
 
   expect(status).toBe(404);
+  expect(templates.list).not.toHaveBeenCalled();
+});
+
+test("lists the library for any signed-in user", async () => {
+  const { templates, call } = setup("viewer");
+
+  await expect(
+    call("GET /api/library", { workspaceId: OTHER }),
+  ).resolves.toEqual({
+    status: 200,
+    body: {
+      items: [
+        { id: "space", name: "Space explorer" },
+        { id: "jungle", name: "Jungle trail" },
+        { id: "pixel", name: "Pixel quest" },
+      ],
+    },
+  });
   expect(templates.list).not.toHaveBeenCalled();
 });
 

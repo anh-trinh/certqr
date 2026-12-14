@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Certificate: Space explorer</title>
+    <style>
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        width: 297mm;
+        height: 210mm;
+        overflow: hidden;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        font-family: "Nunito";
+        color: #eef0ff;
+      }
+      .page {
+        position: relative;
+        width: 297mm;
+        height: 210mm;
+        padding: 10mm;
+        background:
+          radial-gradient(circle at 12% 18%, #fff 0 0.5mm, transparent 0.7mm),
+          radial-gradient(circle at 71% 9%, #fff 0 0.4mm, transparent 0.6mm),
+          radial-gradient(
+            circle at 88% 37%,
+            #ffd86b 0 0.7mm,
+            transparent 0.9mm
+          ),
+          radial-gradient(circle at 6% 63%, #8fd8ff 0 0.6mm, transparent 0.8mm),
+          radial-gradient(circle at 46% 93%, #fff 0 0.4mm, transparent 0.6mm),
+          linear-gradient(155deg, #0b1033, #2a1a5e);
+      }
+      .planet {
+        position: absolute;
+        right: 14mm;
+        top: 14mm;
+        width: 52mm;
+        height: 52mm;
+      }
+      .frame {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        border: 0.8mm dashed #6f79c9;
+        border-radius: 6mm;
+        padding: 8mm 12mm;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 4mm;
+        font-size: 14pt;
+        font-weight: 700;
+      }
+      .logo {
+        width: 18mm;
+        height: 18mm;
+        object-fit: contain;
+        background: #fff;
+        border-radius: 50%;
+        padding: 1.5mm;
+      }
+      h1 {
+        font-family: "Baloo 2";
+        font-size: 40pt;
+        color: #ffd86b;
+        margin-top: 6mm;
+        line-height: 1.1;
+      }
+      .student {
+        font-family: "Baloo 2";
+        font-size: 48pt;
+        white-space: nowrap;
+        line-height: 1.3;
+        border-bottom: 1mm solid #8fd8ff;
+        align-self: flex-start;
+        padding-right: 10mm;
+      }
+      main p {
+        font-size: 15pt;
+        line-height: 1.6;
+        margin-top: 2mm;
+      }
+      strong {
+        color: #8fd8ff;
+      }
+      footer {
+        margin-top: auto;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 10mm;
+        font-size: 12pt;
+      }
+      .sign {
+        border-top: 0.4mm solid #6f79c9;
+        padding-top: 2mm;
+        min-width: 60mm;
+      }
+      .verify {
+        text-align: center;
+        font-size: 8pt;
+      }
+      .qr {
+        display: block;
+        width: 28mm;
+        height: 28mm;
+        background: #fff;
+        padding: 1.5mm;
+        margin: 0 auto 1mm;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <svg class="planet" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="28" fill="#ff8a5c" />
+        <path
+          d="M30 42h40M26 56h44"
+          stroke="#ffd0a8"
+          stroke-width="5"
+          stroke-linecap="round"
+        />
+        <ellipse
+          cx="50"
+          cy="50"
+          rx="46"
+          ry="11"
+          fill="none"
+          stroke="#8fd8ff"
+          stroke-width="3"
+          transform="rotate(-18 50 50)"
+        />
+      </svg>
+      <div class="frame">
+        <header>
+          <img class="logo" src="{{org_logo}}" alt="" /><span
+            >{{org_name}}</span
+          >
+        </header>
+        <main>
+          <h1>Mission complete</h1>
+          <p>This certificate is awarded to</p>
+          <div class="student">{{student_name}}</div>
+          <p>
+            for finishing <strong>{{course_name}}</strong> and launching the
+            project <strong>{{project_title}}</strong>.
+          </p>
+          <p>Skills unlocked: {{skills}}</p>
+        </main>
+        <footer>
+          <div class="sign">{{teacher_name}}<br />Teacher</div>
+          <div class="sign">{{issue_date}}<br />Date of issue</div>
+          <div class="verify">
+            <img
+              class="qr"
+              src="{{qr_code}}"
+              alt="QR code to verify this certificate"
+            />{{cert_id}}
+          </div>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>
