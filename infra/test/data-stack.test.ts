@@ -192,7 +192,7 @@ describe.each([
   const name = `certqr-${environment}-files-778355769242`;
 
   // It holds children's names, so a removed file must not linger.
-  test("is private, drops old versions and renders after a day", () => {
+  test("is private, drops old versions, delete markers and renders", () => {
     template.hasResource("AWS::S3::Bucket", {
       DeletionPolicy: policy,
       Properties: Match.objectLike({
@@ -202,6 +202,7 @@ describe.each([
           Rules: [
             Match.objectLike({
               NoncurrentVersionExpiration: { NoncurrentDays: 1 },
+              ExpiredObjectDeleteMarker: true,
               Status: "Enabled",
             }),
             Match.objectLike({

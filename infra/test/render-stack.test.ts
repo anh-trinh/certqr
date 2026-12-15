@@ -124,7 +124,18 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       const [read, write] = statements.map((s) => JSON.stringify(s));
       expect(read).toContain("-templates-778355769242/library/*");
       expect(read).toContain("-templates-778355769242/workspace/*");
-      expect(write).toContain("-files-778355769242/*");
+      expect(write).toContain("-files-778355769242/renders/*");
+      expect(write).not.toContain("-files-778355769242/*");
+    });
+
+    // The same scope on the endpoint: a stolen browser may not put anywhere else.
+    test("lets the endpoint write only under renders/", () => {
+      const [s3] = resourcesOf(template, "AWS::EC2::VPCEndpoint").map((found) =>
+        JSON.stringify(found.PolicyDocument),
+      );
+
+      expect(s3).toContain("-files-778355769242/renders/*");
+      expect(s3).not.toContain("-files-778355769242/*");
     });
 
     test("ships the fonts and Chromium with the code", () => {

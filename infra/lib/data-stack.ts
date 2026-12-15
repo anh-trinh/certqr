@@ -81,17 +81,22 @@ export class DataStack extends Stack {
         resources: [templates.arnForObjects("workspace/*")],
       }),
     );
-    // Issued PNG and PDF files, which carry children's names (US-10): a
-    // removed or replaced file is gone a day later. Nothing under renders/
-    // is kept: the render worker writes there, and whoever wants a file to
-    // last copies it to a key of its own, which the issuing card records.
+    // Issued PNG and PDF files, which carry children's names (US-10). The
+    // bucket is versioned, so a removal takes two steps: renders/ get a delete
+    // marker after a day, then the old version goes a day after that. S3 runs
+    // lifecycle once a day, so a render lives up to about three days (ADR
+    // 0012). Nothing under renders/ is kept: whoever wants a file to last
+    // copies it to a key of its own, which the issuing card records.
     new s3.Bucket(this, "FilesBucket", {
       bucketName: filesBucketNameFor(environment),
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       enforceSSL: true,
       versioned: true,
       lifecycleRules: [
-        { noncurrentVersionExpiration: Duration.days(1) },
+        {
+          noncurrentVersionExpiration: Duration.days(1),
+          expiredObjectDeleteMarker: true,
+        },
         { prefix: "renders/", expiration: Duration.days(1) },
       ],
       removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,

@@ -57,7 +57,8 @@ export class RenderStack extends Stack {
       }),
       new iam.PolicyStatement({
         actions: ["s3:PutObject"],
-        resources: [objectArn(files, "*")],
+        // Only where the handler writes; anything kept beyond a day lives elsewhere.
+        resources: [objectArn(files, "renders/*")],
       }),
     ];
 
