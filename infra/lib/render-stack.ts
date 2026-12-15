@@ -11,11 +11,7 @@ import {
 import { NodejsFunction, OutputFormat } from "aws-cdk-lib/aws-lambda-nodejs";
 import type { Construct } from "constructs";
 import { config, type DeployEnvironment } from "./config.ts";
-import {
-  filesBucketNameFor,
-  tableNameFor,
-  templatesBucketNameFor,
-} from "./data-stack.ts";
+import { filesBucketNameFor, templatesBucketNameFor } from "./data-stack.ts";
 
 const RENDER_ENTRY = fileURLToPath(
   new URL("../../services/render/src/certificates/lambda.ts", import.meta.url),
@@ -29,8 +25,9 @@ export function renderFunctionName(environment: DeployEnvironment): string {
   return `certqr-${environment}-render`;
 }
 
-// The renderer draws hostile HTML, so its network reaches S3 and DynamoDB and
-// nothing else (docs/threat-model.md, T01). No NAT, no interface endpoint.
+// The renderer draws hostile HTML, so its network reaches S3 and nothing else
+// (docs/threat-model.md, T01). No NAT, no interface endpoint. The job card adds
+// DynamoDB, with its endpoint and grant, when something calls it.
 export class RenderStack extends Stack {
   override get availabilityZones(): string[] {
     return ZONES;
@@ -49,11 +46,6 @@ export class RenderStack extends Stack {
         resource: bucket,
         resourceName: prefix,
       });
-    const tableArn = this.formatArn({
-      service: "dynamodb",
-      resource: "table",
-      resourceName: tableNameFor(environment),
-    });
     // Written out, not grants: exactly these actions, here and on the endpoints.
     const allowed = [
       new iam.PolicyStatement({
@@ -66,13 +58,6 @@ export class RenderStack extends Stack {
       new iam.PolicyStatement({
         actions: ["s3:PutObject"],
         resources: [objectArn(files, "*")],
-      }),
-      new iam.PolicyStatement({
-        actions: ["dynamodb:UpdateItem"],
-        resources: [tableArn],
-        conditions: {
-          "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["JOB#*"] },
-        },
       }),
     ];
 
@@ -87,22 +72,19 @@ export class RenderStack extends Stack {
         },
       ],
     });
-    this.addEndpoints(vpc, allowed);
+    this.addS3Endpoint(vpc, allowed);
     // The cast: aws-cdk-lib's types do not allow exactOptionalPropertyTypes.
     const network = vpc as ec2.IVpc;
 
     const securityGroup = new ec2.SecurityGroup(this, "RenderSecurityGroup", {
       vpc: network,
       allowAllOutbound: false,
-      description: "Render function: the S3 and DynamoDB endpoints only",
+      description: "Render function: the S3 endpoint only",
     });
-    const { s3, dynamodb } = config.gatewayPrefixLists;
-    for (const prefixList of [s3, dynamodb]) {
-      securityGroup.addEgressRule(
-        ec2.Peer.prefixList(prefixList),
-        ec2.Port.tcp(443),
-      );
-    }
+    securityGroup.addEgressRule(
+      ec2.Peer.prefixList(config.gatewayPrefixLists.s3),
+      ec2.Port.tcp(443),
+    );
 
     const handler = new NodejsFunction(this, "RenderFunction", {
       functionName: renderFunctionName(environment),
@@ -137,22 +119,18 @@ export class RenderStack extends Stack {
     for (const statement of allowed) handler.addToRolePolicy(statement);
   }
 
-  private addEndpoints(vpc: ec2.Vpc, allowed: iam.PolicyStatement[]): void {
-    for (const [id, service, prefix] of [
-      ["S3", ec2.GatewayVpcEndpointAwsService.S3, "s3:"],
-      ["DynamoDb", ec2.GatewayVpcEndpointAwsService.DYNAMODB, "dynamodb:"],
-    ] as const) {
-      const endpoint = vpc.addGatewayEndpoint(id, { service });
-      for (const statement of allowed) {
-        if (!statement.actions[0]!.startsWith(prefix)) continue;
-        endpoint.addToPolicy(
-          new iam.PolicyStatement({
-            principals: [new iam.AnyPrincipal()],
-            actions: statement.actions,
-            resources: statement.resources,
-          }),
-        );
-      }
+  private addS3Endpoint(vpc: ec2.Vpc, allowed: iam.PolicyStatement[]): void {
+    const endpoint = vpc.addGatewayEndpoint("S3", {
+      service: ec2.GatewayVpcEndpointAwsService.S3,
+    });
+    for (const statement of allowed) {
+      endpoint.addToPolicy(
+        new iam.PolicyStatement({
+          principals: [new iam.AnyPrincipal()],
+          actions: statement.actions,
+          resources: statement.resources,
+        }),
+      );
     }
   }
 }

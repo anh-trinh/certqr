@@ -82,13 +82,18 @@ export class DataStack extends Stack {
       }),
     );
     // Issued PNG and PDF files, which carry children's names (US-10): a
-    // removed or replaced file is gone a day later.
+    // removed or replaced file is gone a day later. Nothing under renders/
+    // is kept: the render worker writes there, and whoever wants a file to
+    // last copies it to a key of its own, which the issuing card records.
     new s3.Bucket(this, "FilesBucket", {
       bucketName: filesBucketNameFor(environment),
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       enforceSSL: true,
       versioned: true,
-      lifecycleRules: [{ noncurrentVersionExpiration: Duration.days(1) }],
+      lifecycleRules: [
+        { noncurrentVersionExpiration: Duration.days(1) },
+        { prefix: "renders/", expiration: Duration.days(1) },
+      ],
       removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
     new s3deploy.BucketDeployment(this, "Library", {

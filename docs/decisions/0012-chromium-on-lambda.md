@@ -41,6 +41,10 @@ The render function ships as a zip on x86_64, built by `NodejsFunction` with `@s
 - The launch arguments of `@sparticuz/chromium` that turn off web security and allow mixed content are removed.
 - Chromium is also given a proxy that does not exist. The SSRF tests showed that it opens a TCP connection for a frame, an object or a meta refresh before request interception can refuse it.
 
+- The renderer stops after 20 seconds and prints at most 2 pages (T14).
+- The VPC has an S3 gateway endpoint only. The DynamoDB endpoint and the function's grant on job items come with the card whose code calls DynamoDB.
+- Files under `renders/` in the files bucket expire after a day. A file that must last is copied to a key of its own, which the issuing card records.
+
 Residual risks: Chromium runs without its own sandbox on Lambda, so the isolated subnets and the narrow IAM role are the containment. DNS queries still go to the VPC resolver.
 
 Cold and warm render times are measured after the dev deploy with `node services/render/scripts/measure-render.mjs`.

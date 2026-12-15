@@ -59,7 +59,7 @@ flowchart TB
   sqs --> render
   render -- "gateway endpoint" --> files
   render -- "gateway endpoint" --> tpl
-  render -- "gateway endpoint: job status" --> ddb
+  render -- "gateway endpoint: job status, added with the job card" --> ddb
 ```
 
 ## Dynamic view: issue a class (US-06)

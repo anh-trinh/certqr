@@ -42,32 +42,29 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       }
     });
 
-    test("has gateway endpoints for S3 and DynamoDB and no other", () => {
+    test("has a gateway endpoint for S3 and no other", () => {
       const endpoints = resourcesOf(template, "AWS::EC2::VPCEndpoint");
 
       expect(endpoints.map((found) => found.VpcEndpointType)).toEqual([
         "Gateway",
-        "Gateway",
       ]);
-      const services = JSON.stringify(endpoints.map((f) => f.ServiceName));
-      expect(services).toContain(".s3");
-      expect(services).toContain(".dynamodb");
+      expect(JSON.stringify(endpoints.map((f) => f.ServiceName))).toContain(
+        ".s3",
+      );
     });
 
-    // A stolen browser must not reach a bucket or table of someone else.
-    test("limits each endpoint to our own buckets and table", () => {
-      const [s3, dynamodb] = resourcesOf(template, "AWS::EC2::VPCEndpoint").map(
-        (found) => JSON.stringify(found.PolicyDocument),
+    // A stolen browser must not reach a bucket of someone else.
+    test("limits the endpoint to our own buckets", () => {
+      const [s3] = resourcesOf(template, "AWS::EC2::VPCEndpoint").map((found) =>
+        JSON.stringify(found.PolicyDocument),
       );
 
       expect(s3).toContain(`certqr-${environment}-templates-`);
       expect(s3).toContain(`certqr-${environment}-files-`);
       expect(s3).not.toContain('"Resource":"*"');
-      expect(dynamodb).toContain(`certqr-${environment}-main`);
-      expect(dynamodb).not.toContain('"Resource":"*"');
     });
 
-    test("lets traffic out only to the two endpoints, on 443", () => {
+    test("lets traffic out only to the endpoint, on 443", () => {
       const [group] = resourcesOf(template, "AWS::EC2::SecurityGroup");
       template.resourceCountIs("AWS::EC2::SecurityGroup", 1);
       template.resourceCountIs("AWS::EC2::SecurityGroupIngress", 0);
@@ -86,10 +83,7 @@ describe.each(DEPLOY_ENVIRONMENTS)(
           r.FromPort,
           r.ToPort,
         ]),
-      ).toEqual([
-        ["pl-6ca54005", undefined, undefined, "tcp", 443, 443],
-        ["pl-62a5400b", undefined, undefined, "tcp", 443, 443],
-      ]);
+      ).toEqual([["pl-6ca54005", undefined, undefined, "tcp", 443, 443]]);
     });
 
     test("runs the function inside that network with fixed limits", () => {
@@ -118,7 +112,7 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       });
     });
 
-    test("may only read templates, write files and update job items", () => {
+    test("may only read templates and write files", () => {
       const statements = resourcesOf(template, "AWS::IAM::Policy").flatMap(
         (policy) => policy.PolicyDocument.Statement,
       );
@@ -126,13 +120,11 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       expect(statements.map((s) => s.Action)).toEqual([
         "s3:GetObject",
         "s3:PutObject",
-        "dynamodb:UpdateItem",
       ]);
-      const [read, write, jobs] = statements.map((s) => JSON.stringify(s));
+      const [read, write] = statements.map((s) => JSON.stringify(s));
       expect(read).toContain("-templates-778355769242/library/*");
       expect(read).toContain("-templates-778355769242/workspace/*");
       expect(write).toContain("-files-778355769242/*");
-      expect(jobs).toContain('"dynamodb:LeadingKeys":["JOB#*"]');
     });
 
     test("ships the fonts and Chromium with the code", () => {
