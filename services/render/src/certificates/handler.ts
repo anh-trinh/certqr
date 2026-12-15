@@ -1,5 +1,5 @@
 import type { Browser } from "puppeteer-core";
-import { DomainError } from "../../../api/src/shared/domain/errors.ts";
+import { DomainError } from "../shared/domain/errors.ts";
 import { render, type Format, type Rendered } from "./render.ts";
 
 export interface HandlerDependencies {

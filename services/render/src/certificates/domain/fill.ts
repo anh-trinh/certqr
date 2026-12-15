@@ -1,5 +1,8 @@
-import { DomainError } from "../../../../api/src/shared/domain/errors.ts";
-import { FIELD } from "../../../../api/src/templates/domain/template.ts";
+import { DomainError } from "../../shared/domain/errors.ts";
+
+// A copy of the API's field pattern: the render bundle holds no API source, and
+// fill.test.ts fails if the two differ.
+export const FIELD = /\{\{\s*([a-z_]+)\s*\}\}/g;
 
 // These two fill an img src, so only an embedded picture may go there.
 const IMAGE_FIELDS = new Set(["org_logo", "qr_code"]);

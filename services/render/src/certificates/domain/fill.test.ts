@@ -1,7 +1,15 @@
 import { describe, expect, test } from "vitest";
-import { fill } from "./fill.ts";
+import { FIELD as API_FIELD } from "../../../../api/src/templates/domain/template.ts";
+import { FIELD, fill } from "./fill.ts";
 
 const PIXEL = "data:image/png;base64,iVBORw0KGgo=";
+
+// The renderer keeps its own copy so its bundle holds no API source (depcruise
+// enforces that). This is the one place the two meet, so they cannot drift.
+test("reads fields the way the API's template check does", () => {
+  expect(FIELD.source).toBe(API_FIELD.source);
+  expect(FIELD.flags).toBe(API_FIELD.flags);
+});
 
 describe("fill", () => {
   test("puts a value where its field is, with or without spaces", () => {
