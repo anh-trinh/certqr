@@ -157,12 +157,13 @@ describe("list", () => {
 });
 
 describe("find", () => {
-  test("returns the version with its HTML", async () => {
+  test("returns the version with its HTML and where it is stored", async () => {
     const { templates, objects } = setup([{ Item: ITEM }], [body(HTML)]);
 
     await expect(templates.find("w1", "t1", 2)).resolves.toEqual({
       ...VERSION,
       html: HTML,
+      s3Key: "workspace/w1/templates/t1/v2-u1.html",
     });
     expect(objects[0]).toBeInstanceOf(GetObjectCommand);
     expect(objects[0]?.input).toEqual({

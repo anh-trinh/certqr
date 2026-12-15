@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import {
+  ArnFormat,
   Duration,
   RemovalPolicy,
   Stack,
@@ -13,7 +14,12 @@ import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
 import type { Construct } from "constructs";
 import { config, type DeployEnvironment } from "./config.ts";
-import { tableNameFor, templatesBucketNameFor } from "./data-stack.ts";
+import {
+  filesBucketNameFor,
+  tableNameFor,
+  templatesBucketNameFor,
+} from "./data-stack.ts";
+import { renderFunctionName } from "./render-stack.ts";
 
 export interface ApiStackProps {
   environment: DeployEnvironment;
@@ -38,6 +44,8 @@ export class ApiStack extends Stack {
     const { domainPrefix } = config.auth[environment];
     const tableName = tableNameFor(environment);
     const templatesBucket = templatesBucketNameFor(environment);
+    const filesBucket = filesBucketNameFor(environment);
+    const renderFunction = renderFunctionName(environment);
 
     const logGroup = new logs.LogGroup(this, "ApiLogs", {
       retention: logs.RetentionDays.ONE_MONTH,
@@ -53,6 +61,8 @@ export class ApiStack extends Stack {
       environment: {
         TABLE_NAME: tableName,
         TEMPLATES_BUCKET: templatesBucket,
+        FILES_BUCKET: filesBucket,
+        RENDER_FUNCTION: renderFunction,
         APP_URL: props.webUrl,
         USER_INFO_URL: `https://${domainPrefix}.auth.${config.region}.amazoncognito.com/oauth2/userInfo`,
       },
@@ -82,18 +92,46 @@ export class ApiStack extends Stack {
       }),
     );
 
+    const objectArn = (bucket: string, prefix: string) =>
+      this.formatArn({
+        service: "s3",
+        region: "",
+        account: "",
+        resource: bucket,
+        resourceName: prefix,
+      });
     // A saved version is only added and read. PutObject can overwrite, so the
     // api sends If-None-Match on every write.
     handler.addToRolePolicy(
       new iam.PolicyStatement({
         actions: ["s3:GetObject", "s3:PutObject"],
+        resources: [objectArn(templatesBucket, "workspace/*")],
+      }),
+    );
+    // The library is put there by the deploy. The api only shows it.
+    handler.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["s3:GetObject"],
+        resources: [objectArn(templatesBucket, "library/*")],
+      }),
+    );
+    // To sign a link to a preview, which expires after a day. Never renders/.
+    handler.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["s3:GetObject"],
+        resources: [objectArn(filesBucket, "previews/*")],
+      }),
+    );
+    // The render function by name, so this stack does not depend on its stack.
+    handler.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["lambda:InvokeFunction"],
         resources: [
           this.formatArn({
-            service: "s3",
-            region: "",
-            account: "",
-            resource: templatesBucket,
-            resourceName: "workspace/*",
+            service: "lambda",
+            resource: "function",
+            resourceName: renderFunction,
+            arnFormat: ArnFormat.COLON_RESOURCE_NAME,
           }),
         ],
       }),
@@ -141,5 +179,7 @@ export class ApiStack extends Stack {
     addRoute("AddTemplateVersion", POST, versions);
     addRoute("ListTemplates", GET, templates);
     addRoute("GetTemplateVersion", GET, `${versions}/{version}`);
+    addRoute("PreviewTemplate", POST, `${versions}/{version}/preview`);
+    addRoute("GetLibraryTemplate", GET, "/api/library/{libraryId}");
   }
 }

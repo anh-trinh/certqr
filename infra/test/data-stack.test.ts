@@ -210,6 +210,13 @@ describe.each([
               Prefix: "renders/",
               Status: "Enabled",
             }),
+            // An exact preview shows a sample, but it is still an image of a
+            // template: it goes the same way, after a day.
+            Match.objectLike({
+              ExpirationInDays: 1,
+              Prefix: "previews/",
+              Status: "Enabled",
+            }),
           ],
         },
         PublicAccessBlockConfiguration: {

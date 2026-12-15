@@ -209,6 +209,29 @@ paths:
         "200": { $ref: "#/components/responses/List" }
         default: { $ref: "#/components/responses/Error" }
 
+  /library/{libraryId}:
+    get:
+      summary: Read one built-in template
+      parameters:
+        - name: libraryId
+          in: path
+          required: true
+          schema: { type: string, enum: [space, jungle, pixel] }
+      responses:
+        "200":
+          description: The template, as stored
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name, html, fields]
+                properties:
+                  id: { type: string }
+                  name: { type: string }
+                  html: { type: string }
+                  fields: { type: array, items: { type: string } }
+        default: { $ref: "#/components/responses/Error" }
+
   /workspaces/{workspaceId}/templates:
     parameters: [{ $ref: "#/components/parameters/WorkspaceId" }]
     get:
@@ -332,6 +355,53 @@ paths:
                     { type: string, description: SHA-256 of the HTML in hex. }
                   html: { type: string }
                   fields: { type: array, items: { type: string } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/templates/{templateId}/versions/{version}/preview:
+    parameters:
+      - { $ref: "#/components/parameters/WorkspaceId" }
+      - {
+          name: templateId,
+          in: path,
+          required: true,
+          schema: { type: string, format: uuid },
+        }
+      - {
+          name: version,
+          in: path,
+          required: true,
+          schema: { type: integer, minimum: 1 },
+        }
+    post:
+      summary: Render an exact PNG preview of a saved version (editor or owner)
+      description: >
+        Renders the stored object with fixed fake sample values and the long
+        name given. The PNG is kept under previews/ for one day; the link lasts
+        five minutes. A cold render takes about six seconds, a warm one under one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                longName:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                  description: Defaults to a 30-character fake name.
+      responses:
+        "200":
+          description: A short-lived link to the PNG
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expiresInSeconds]
+                properties:
+                  url: { type: string, format: uri }
+                  expiresInSeconds: { type: integer, enum: [300] }
         default: { $ref: "#/components/responses/Error" }
 
   /workspaces/{workspaceId}/classes:

@@ -12,6 +12,8 @@ import {
 vi.stubEnv("TABLE_NAME", "certqr-test-main");
 vi.stubEnv("APP_URL", "https://app.example.test");
 vi.stubEnv("TEMPLATES_BUCKET", "certqr-test-templates");
+vi.stubEnv("FILES_BUCKET", "certqr-test-files");
+vi.stubEnv("RENDER_FUNCTION", "certqr-test-render");
 const { routes: handled } = await import("../../services/api/src/api.ts");
 vi.unstubAllEnvs();
 
@@ -48,6 +50,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       expect(deployed).toEqual([
         "DELETE /api/workspaces/{workspaceId}/invites/{inviteId}",
         "GET /api/library",
+        "GET /api/library/{libraryId}",
         "GET /api/me",
         "GET /api/workspaces",
         "GET /api/workspaces/{workspaceId}",
@@ -61,6 +64,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
         "POST /api/workspaces/{workspaceId}/templates",
         "POST /api/workspaces/{workspaceId}/templates/check",
         "POST /api/workspaces/{workspaceId}/templates/{templateId}/versions",
+        "POST /api/workspaces/{workspaceId}/templates/{templateId}/versions/{version}/preview",
       ]);
       // A key that differs between the two lists would answer 404 after deploy.
       expect(Object.keys(handled).sort()).toEqual(deployed);
@@ -101,6 +105,8 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
         Variables: {
           TABLE_NAME: `certqr-${environment}-main`,
           TEMPLATES_BUCKET: `certqr-${environment}-templates-${config.account}`,
+          FILES_BUCKET: `certqr-${environment}-files-${config.account}`,
+          RENDER_FUNCTION: `certqr-${environment}-render`,
           // The distribution's address, imported from the edge stack.
           APP_URL: expect.objectContaining({ "Fn::Join": expect.anything() }),
           USER_INFO_URL: `https://${domainPrefix}.auth.ap-southeast-2.amazoncognito.com/oauth2/userInfo`,
@@ -109,7 +115,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
     });
   });
 
-  test("grants only the table and template actions the api uses", () => {
+  test("grants only the actions the api uses, each on its own resource", () => {
     const policy = only(api, "AWS::IAM::Policy").properties;
     const statements = policy.PolicyDocument.Statement as {
       Action: string | string[];
@@ -125,16 +131,30 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       ],
       "dynamodb:Query",
       ["s3:GetObject", "s3:PutObject"],
+      "s3:GetObject",
+      "s3:GetObject",
+      "lambda:InvokeFunction",
     ]);
-    const [table, index, objects] = statements.map((statement) =>
-      JSON.stringify(statement.Resource),
+    const [table, index, saved, library, previews, render] = statements.map(
+      (statement) => JSON.stringify(statement.Resource),
     );
     expect(table).toContain(`:table/certqr-${environment}-main"`);
     expect(index).toContain(`:table/certqr-${environment}-main/index/GSI1"`);
-    // Only workspace objects: no library, list or delete.
-    expect(objects).toContain(
+    // Saved versions are written and read; nothing else is written here.
+    expect(saved).toContain(
       `:s3:::certqr-${environment}-templates-${config.account}/workspace/*"`,
     );
+    // Read only: the library is a deploy artefact, not the api's to change.
+    expect(library).toContain(
+      `:s3:::certqr-${environment}-templates-${config.account}/library/*"`,
+    );
+    // Read only, and only the previews that expire: never an issued file.
+    expect(previews).toContain(
+      `:s3:::certqr-${environment}-files-${config.account}/previews/*"`,
+    );
+    // This one function, not a wildcard.
+    expect(render).toContain(`:function:certqr-${environment}-render"`);
+    expect(render).not.toContain("*");
   });
 
   test("keeps the function logs for 30 days in a group of its own", () => {

@@ -1,11 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { LambdaClient } from "@aws-sdk/client-lambda";
 import { S3Client } from "@aws-sdk/client-s3";
 import { httpHandler } from "./http/http-handler.ts";
 import { logger } from "./http/logger.ts";
 import { router } from "./http/router.ts";
 import { getMe } from "./identity/me.ts";
 import { dynamoS3Templates } from "./templates/adapters/dynamo-s3-templates.ts";
+import {
+  lambdaRenderer,
+  s3Library,
+  s3Links,
+} from "./templates/adapters/preview-adapters.ts";
 import { templateRoutes } from "./templates/routes.ts";
 import { dynamoInvites } from "./workspaces/adapters/dynamo-invites.ts";
 import { dynamoWorkspaces } from "./workspaces/adapters/dynamo-workspaces.ts";
@@ -18,7 +24,12 @@ const appUrl = process.env["APP_URL"];
 if (!appUrl) throw new Error("APP_URL is not set");
 const bucket = process.env["TEMPLATES_BUCKET"];
 if (!bucket) throw new Error("TEMPLATES_BUCKET is not set");
+const filesBucket = process.env["FILES_BUCKET"];
+if (!filesBucket) throw new Error("FILES_BUCKET is not set");
+const renderFunction = process.env["RENDER_FUNCTION"];
+if (!renderFunction) throw new Error("RENDER_FUNCTION is not set");
 const client = new DynamoDBClient({});
+const s3 = new S3Client({});
 const memberships = dynamoWorkspaces(client, table);
 
 // Exported so the CDK test can compare these keys with the gateway's routes.
@@ -35,13 +46,10 @@ export const routes = {
     appUrl,
   }),
   ...templateRoutes({
-    templates: dynamoS3Templates(
-      client,
-      table,
-      new S3Client({}),
-      bucket,
-      randomUUID,
-    ),
+    templates: dynamoS3Templates(client, table, s3, bucket, randomUUID),
+    renderer: lambdaRenderer(new LambdaClient({}), renderFunction),
+    links: s3Links(s3, filesBucket),
+    library: s3Library(s3, bucket),
     memberships,
     logger,
     newId: randomUUID,

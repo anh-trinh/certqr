@@ -5,6 +5,14 @@ import { DomainError } from "../shared/domain/errors.ts";
 import { callerSub, workspaceGuard } from "../workspaces/access.ts";
 import type { MembershipReader } from "../workspaces/domain/repository.ts";
 import { check } from "./domain/check.ts";
+import {
+  parsePreviewRequest,
+  PREVIEW_LINK_SECONDS,
+  previewValues,
+  type LibraryReader,
+  type PreviewLinks,
+  type PreviewRenderer,
+} from "./domain/preview.ts";
 import type { TemplateRepository } from "./domain/repository.ts";
 import { sanitise } from "./domain/sanitise.ts";
 import {
@@ -21,6 +29,9 @@ const VERSION = /^[1-9][0-9]{0,5}$/;
 
 export interface TemplateDependencies {
   templates: TemplateRepository;
+  renderer: PreviewRenderer;
+  links: PreviewLinks;
+  library: LibraryReader;
   memberships: MembershipReader;
   logger: Logger;
   newId: () => string;
@@ -53,6 +64,9 @@ function byTemplate(rows: TemplateVersion[]) {
 
 export function templateRoutes({
   templates,
+  renderer,
+  links,
+  library,
   memberships,
   logger,
   newId,
@@ -77,9 +91,20 @@ export function templateRoutes({
   }
 
   // No workspace, so no role to check: the same list for every signed-in user.
-  const library: Route = (event) => {
+  const listLibrary: Route = (event) => {
     callerSub(event);
     return Promise.resolve({ items: LIBRARY });
+  };
+
+  // Only the ids in LIBRARY reach the bucket key.
+  const readLibrary: Route = async (event) => {
+    callerSub(event);
+    const entry = LIBRARY.find(
+      ({ id }) => id === event.pathParameters?.["libraryId"],
+    );
+    if (!entry) throw new DomainError("not-found");
+    const html = await library.read(entry.id);
+    return { ...entry, html, fields: fieldsOf(html) };
   };
 
   const create: Route = async (event) => {
@@ -126,13 +151,31 @@ export function templateRoutes({
     return { html: clean.html, findings: check(clean) };
   };
 
+  // Renders the stored object, not HTML from the request. The version is looked
+  // up under the caller's workspace, so another tenant's key is never reached.
+  const preview: Route = async (event) => {
+    const { workspaceId } = await guard(event, "templates:create");
+    const templateId = pathValue(event, "templateId", TEMPLATE_ID);
+    const version = Number(pathValue(event, "version", VERSION));
+    const { longName } = parsePreviewRequest(jsonBody(event));
+    const found = await templates.find(workspaceId, templateId, version);
+    if (!found) throw new DomainError("not-found");
+    const file = await renderer.render(found.s3Key, previewValues(longName));
+    return {
+      url: await links.link(file),
+      expiresInSeconds: PREVIEW_LINK_SECONDS,
+    };
+  };
+
   const root = "/api/workspaces/{workspaceId}/templates";
   return {
-    "GET /api/library": library,
+    "GET /api/library": listLibrary,
+    "GET /api/library/{libraryId}": readLibrary,
     [`POST ${root}`]: create,
     [`POST ${root}/{templateId}/versions`]: addVersion,
     [`GET ${root}`]: list,
     [`GET ${root}/{templateId}/versions/{version}`]: read,
     [`POST ${root}/check`]: checkHtml,
+    [`POST ${root}/{templateId}/versions/{version}/preview`]: preview,
   };
 }
