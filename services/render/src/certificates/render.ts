@@ -1,6 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Browser, HTTPRequest, Page } from "puppeteer-core";
+import type {
+  Browser,
+  BrowserContext,
+  HTTPRequest,
+  Page,
+} from "puppeteer-core";
 import { fill } from "./domain/fill.ts";
 
 export type Format = "png" | "pdf";
@@ -19,12 +24,18 @@ export interface Rendered {
 // A4 landscape at 96 dpi; the PNG has twice the pixels, for print.
 const VIEWPORT = { width: 1123, height: 794, deviceScaleFactor: 2 };
 const LOAD_TIMEOUT_MS = 10_000;
+// The whole render, so a page that never settles cannot hold the function.
+const RENDER_TIMEOUT_MS = 20_000;
+// The most pages a certificate may print (T14).
+const MAX_PDF_PAGES = "1-2";
 
 // Our script, run through the debugger, so it works with page scripts off. A
 // string, because this package compiles without the DOM types.
 export const FIT_NAMES = `(async () => {
   await document.fonts.ready;
   for (const element of document.querySelectorAll("[data-fit]")) {
+    // Text that wraps never overflows, so hold the name to one line first.
+    element.style.setProperty("white-space", "nowrap", "important");
     const parent = element.parentElement;
     const around = getComputedStyle(parent);
     const room = parent.clientWidth - parseFloat(around.paddingLeft) - parseFloat(around.paddingRight);
@@ -92,8 +103,25 @@ async function draw(page: Page, format: Format): Promise<Uint8Array> {
     format: "A4",
     landscape: true,
     printBackground: true,
+    pageRanges: MAX_PDF_PAGES,
     timeout: LOAD_TIMEOUT_MS,
   });
+}
+
+async function drawIn(
+  context: BrowserContext,
+  html: string,
+  format: Format,
+): Promise<Rendered> {
+  const page = await context.newPage();
+  let blocked = 0;
+  await page.setViewport(VIEWPORT);
+  await lockDown(page, () => (blocked += 1));
+  // Names must be measured in the media they are drawn in.
+  if (format === "pdf") await page.emulateMediaType("print");
+  await page.setContent(html, { waitUntil: "load", timeout: LOAD_TIMEOUT_MS });
+  await page.evaluate(FIT_NAMES);
+  return { bytes: await draw(page, format), blocked };
 }
 
 export async function render(
@@ -105,20 +133,18 @@ export async function render(
   const html = withFonts(fill(templateHtml, values), await fontStyle(fontsDir));
   // Its own context, so nothing is left over for the next certificate.
   const context = await browser.createBrowserContext();
+  let timer: NodeJS.Timeout | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("render timed out")),
+      RENDER_TIMEOUT_MS,
+    );
+  });
   try {
-    const page = await context.newPage();
-    let blocked = 0;
-    await page.setViewport(VIEWPORT);
-    await lockDown(page, () => (blocked += 1));
-    // Names must be measured in the media they are drawn in.
-    if (format === "pdf") await page.emulateMediaType("print");
-    await page.setContent(html, {
-      waitUntil: "load",
-      timeout: LOAD_TIMEOUT_MS,
-    });
-    await page.evaluate(FIT_NAMES);
-    return { bytes: await draw(page, format), blocked };
+    // Closing the context in finally also ends work the race left behind.
+    return await Promise.race([drawIn(context, html, format), expired]);
   } finally {
+    clearTimeout(timer);
     await context.close();
   }
 }

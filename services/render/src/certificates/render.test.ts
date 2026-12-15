@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { DOCUMENT, fakeBrowser, IMAGE } from "./fake-browser.ts";
 import { render, safeArgs } from "./render.ts";
 
@@ -108,6 +108,31 @@ describe("render", () => {
         printBackground: true,
       }),
     ]);
+  });
+
+  test("prints at most two pages", async () => {
+    const fake = fakeBrowser();
+
+    await renderWith(fake, "pdf");
+
+    expect(fake.argsOf("pdf")).toEqual([
+      expect.objectContaining({ pageRanges: "1-2" }),
+    ]);
+  });
+
+  describe("when the page never finishes loading", () => {
+    afterEach(() => vi.useRealTimers());
+
+    test("gives up after 20 seconds and closes its context", async () => {
+      vi.useFakeTimers();
+      const fake = fakeBrowser([], undefined, true);
+
+      const outcome = expect(renderWith(fake)).rejects.toThrow("timed out");
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      await outcome;
+      expect(fake.names().at(-1)).toBe("close");
+    });
   });
 
   test("closes its context when loading fails", async () => {

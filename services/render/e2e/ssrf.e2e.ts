@@ -63,6 +63,8 @@ const draw = (html: string, format: "png" | "pdf" = "png") =>
 // So that an empty request log means something.
 test("the canary does see a browser that is not locked down", async () => {
   const plain = await puppeteer.launch({
+    // CI's Ubuntu refuses an unsandboxed-user-namespace Chromium otherwise.
+    args: ["--no-sandbox"],
     executablePath: playwright.executablePath(),
     headless: true,
   });
@@ -70,7 +72,8 @@ test("the canary does see a browser that is not locked down", async () => {
   await page.setContent(`<img src="${canary}/control">`, { waitUntil: "load" });
   await plain.close();
 
-  expect(hits).toContain("/control");
+  // The server may log the request a moment after the page's load event.
+  await expect.poll(() => hits).toContain("/control");
 });
 
 test("reaches nothing even with interception left out", async () => {
@@ -165,6 +168,26 @@ test("shrinks a long name to its box", async () => {
     return [name.scrollWidth, name.parentElement.clientWidth];
   })()`)) as [number, number];
   expect(widths[0]).toBeLessThanOrEqual(widths[1]);
+  await page.close();
+});
+
+// A block of text that wraps never overflows, so the name must be held to
+// one line before it is measured: a pasted template need not say nowrap.
+test("fits a long name on one line when the template allows wrapping", async () => {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1123, height: 794 });
+  await page.setJavaScriptEnabled(false);
+  await page.setContent(
+    `<!doctype html><div style="width:600px"><div id="name" data-fit style="font-size:48px;line-height:60px">Bartholomew Maximilian Featherstonehaugh Quillington Smythe</div></div>`,
+    { waitUntil: "load" },
+  );
+
+  await page.evaluate(FIT_NAMES);
+
+  const lines = await page.evaluate(
+    `document.getElementById("name").offsetHeight / 60`,
+  );
+  expect(lines).toBe(1);
   await page.close();
 });
 
