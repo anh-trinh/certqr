@@ -108,6 +108,45 @@ test("workspace: not available", async ({ page }) => {
   await expectNoViolations(page);
 });
 
+test("templates: pick, quick preview, save, then exact preview", async ({
+  page,
+}) => {
+  // A tiny PNG, so the exact preview has a picture to show.
+  await page.route("**/preview.png", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    }),
+  );
+  await openWorkspace(page);
+  await page.getByRole("link", { name: "Templates" }).click();
+  await expect(page.getByLabel("Template")).toBeVisible();
+  await expectNoViolations(page);
+
+  await page.getByLabel("Template").selectOption({ label: "Space explorer" });
+  const frame = page.getByTitle("Quick preview of Space explorer");
+  await expect(frame).toHaveAttribute("sandbox", "");
+  await expectNoViolations(page);
+
+  await click(page, "Save to workspace");
+  await click(page, "Exact preview");
+  await expect(
+    page.getByRole("img", { name: /Exact preview of/ }),
+  ).toBeVisible();
+  await expectNoViolations(page);
+});
+
+test("templates: failed", async ({ page }) => {
+  await openWorkspace(page, { "GET /api/library": [500] });
+  await page.getByRole("link", { name: "Templates" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+
+  await expectNoViolations(page);
+});
+
 const INVITE = "/invite#token=fake-invite-token";
 
 test("invite: ready, then accepted", async ({ page }) => {

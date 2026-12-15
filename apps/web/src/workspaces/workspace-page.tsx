@@ -65,6 +65,9 @@ export function WorkspacePage(props: WorkspacePageProps) {
       {ready && (
         <>
           <p>Your role: {ready.role}</p>
+          <p>
+            <Link to={`${path}/templates`}>Templates</Link>
+          </p>
           <Members api={props.api} path={`${path}/members`} />
           {ready.role === "owner" && (
             <InviteForm api={props.api} path={`${path}/invites`} />
