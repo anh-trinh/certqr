@@ -61,6 +61,7 @@ test("reads and writes its buckets and keeps web security on", async () => {
       ],
       executablePath: "/tmp/chromium",
       headless: "shell",
+      timeout: 15_000,
     },
   ]);
   const [read, write] = sent as [GetObjectCommand, PutObjectCommand];

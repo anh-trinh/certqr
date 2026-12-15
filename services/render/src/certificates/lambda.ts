@@ -17,11 +17,16 @@ function required(name: string): string {
   return value;
 }
 
+// A broken Chromium must fail inside the function's 30 seconds, not run into them.
+const LAUNCH_TIMEOUT_MS = 15_000;
+
 const templates = required("TEMPLATES_BUCKET");
 const files = required("FILES_BUCKET");
 const s3 = new S3Client({});
 
 export const handler = createHandler({
+  // The role has no s3:ListBucket, so a key that is not there fails with
+  // AccessDenied, not NoSuchKey. That is deliberate.
   readTemplate: async (key) => {
     const { Body } = await s3.send(
       new GetObjectCommand({ Bucket: templates, Key: key }),
@@ -47,6 +52,7 @@ export const handler = createHandler({
       }),
       executablePath: await chromium.executablePath(),
       headless: "shell",
+      timeout: LAUNCH_TIMEOUT_MS,
     }),
   newId: randomUUID,
   // The bundle puts the fonts beside the code.

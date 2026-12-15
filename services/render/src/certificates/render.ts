@@ -26,6 +26,7 @@ const VIEWPORT = { width: 1123, height: 794, deviceScaleFactor: 2 };
 const LOAD_TIMEOUT_MS = 10_000;
 // The whole render, so a page that never settles cannot hold the function.
 const RENDER_TIMEOUT_MS = 20_000;
+const CLOSE_TIMEOUT_MS = 5_000;
 // The most pages a certificate may print (T14).
 const MAX_PDF_PAGES = "1-2";
 
@@ -73,8 +74,12 @@ async function readFontStyle(dir: string): Promise<string> {
 }
 
 function fontStyle(dir: string): Promise<string> {
-  const style = fontStyles.get(dir) ?? readFontStyle(dir);
+  const known = fontStyles.get(dir);
+  if (known) return known;
+  const style = readFontStyle(dir);
   fontStyles.set(dir, style);
+  // A failed read is not kept, so the next render tries again.
+  void style.catch(() => fontStyles.delete(dir));
   return style;
 }
 
@@ -124,6 +129,19 @@ async function drawIn(
   return { bytes: await draw(page, format), blocked };
 }
 
+// Bounded, so a context that will not close cannot hold the function.
+async function closeWithin(context: BrowserContext): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, CLOSE_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([context.close(), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function render(
   templateHtml: string,
   values: Record<string, string>,
@@ -140,13 +158,20 @@ export async function render(
       RENDER_TIMEOUT_MS,
     );
   });
+  let rendered: Rendered;
   try {
-    // Closing the context in finally also ends work the race left behind.
-    return await Promise.race([drawIn(context, html, format), expired]);
+    rendered = await Promise.race([drawIn(context, html, format), expired]);
+  } catch (error) {
+    // Closing also ends work the race left behind. The failure is the news: the
+    // handler closes the whole browser after it, so a context that will not
+    // close goes with it.
+    await closeWithin(context).catch(() => undefined);
+    throw error;
   } finally {
     clearTimeout(timer);
-    await context.close();
   }
+  await closeWithin(context);
+  return rendered;
 }
 
 // Chromium's Lambda arguments turn these protections off; we keep them on.

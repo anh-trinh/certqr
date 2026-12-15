@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { DOCUMENT, fakeBrowser, IMAGE } from "./fake-browser.ts";
@@ -141,6 +144,51 @@ describe("render", () => {
     await expect(renderWith(fake)).rejects.toThrow("timed out");
 
     expect(fake.names().at(-1)).toBe("close");
+  });
+
+  test("reports the failure, not a context that would not close", async () => {
+    const fake = fakeBrowser([], new Error("load failed"), false, "fails");
+
+    await expect(renderWith(fake)).rejects.toThrow("load failed");
+  });
+
+  test("reports a failed close after a good render", async () => {
+    const fake = fakeBrowser([], undefined, false, "fails");
+
+    await expect(renderWith(fake)).rejects.toThrow("close failed");
+  });
+
+  describe("when the context will not close", () => {
+    afterEach(() => vi.useRealTimers());
+
+    test("stops waiting for it after 5 seconds", async () => {
+      vi.useFakeTimers();
+      const fake = fakeBrowser([], new Error("load failed"), false, "hangs");
+
+      const outcome = expect(renderWith(fake)).rejects.toThrow("load failed");
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      await outcome;
+    });
+  });
+
+  describe("the font styles", () => {
+    test("are read again after a read that failed", async () => {
+      const dir = await mkdtemp(join(tmpdir(), "certqr-fonts-"));
+      const withDir = () =>
+        render("<p>hi</p>", {}, "png", {
+          browser: fakeBrowser().browser,
+          fontsDir: dir,
+        });
+      await expect(withDir()).rejects.toThrow("ENOENT");
+      await writeFile(join(dir, "fonts.css"), "p { color: black; }");
+
+      try {
+        await expect(withDir()).resolves.toMatchObject({ blocked: 0 });
+      } finally {
+        await rm(dir, { recursive: true });
+      }
+    });
   });
 });
 

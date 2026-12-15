@@ -10,6 +10,7 @@ export function fakeBrowser(
   requests: string[] = [],
   failure?: Error,
   hangs = false,
+  closing?: "fails" | "hangs",
 ) {
   const calls: [string, ...unknown[]][] = [];
   const settled: string[] = [];
@@ -44,11 +45,16 @@ export function fakeBrowser(
   };
   const context = {
     newPage: record("newPage", page),
-    close: record("close"),
+    close: async () => {
+      calls.push(["close"]);
+      if (closing === "fails") throw new Error("close failed");
+      if (closing === "hangs") await new Promise(() => undefined);
+    },
   };
   const browser = {
     connected: true,
     createBrowserContext: async () => context,
+    close: record("closeBrowser"),
   };
   const argsOf = (name: string) =>
     calls.find(([called]) => called === name)?.slice(1);

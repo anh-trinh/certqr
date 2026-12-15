@@ -71,6 +71,26 @@ describe("render handler", () => {
     expect(launches()).toBe(2);
   });
 
+  test("closes a browser whose render failed and starts a new one", async () => {
+    const broken = fakeBrowser([], new Error("render timed out"));
+    const sound = fakeBrowser();
+    const browsers = [broken, sound];
+    const handler = createHandler({
+      readTemplate: async () => "<p>{{student_name}}</p>",
+      writeFile: async () => undefined,
+      launch: async () => browsers.shift()!.browser,
+      newId: () => "id-1",
+      fontsDir: FONTS_DIR,
+    });
+
+    await expect(handler(EVENT)).rejects.toThrow("render timed out");
+    const result = await handler(EVENT);
+
+    expect(broken.names()).toContain("closeBrowser");
+    expect(result.key).toBe("renders/id-1.png");
+    expect(sound.names()).toContain("screenshot");
+  });
+
   test.each([
     ["no event", null],
     ["a key outside the templates", { ...EVENT, templateKey: "web/a.html" }],
@@ -80,6 +100,10 @@ describe("render handler", () => {
     ["no values", { ...EVENT, values: undefined }],
     ["a value that is not text", { ...EVENT, values: { skills: 1 } }],
     ["a list of values", { ...EVENT, values: ["Nova"] }],
+    [
+      "values over a megabyte",
+      { ...EVENT, values: { student_name: "x".repeat(1_048_577) } },
+    ],
   ])("refuses %s before reading anything", async (_, event) => {
     const { handler, read, launches } = setUp();
 
