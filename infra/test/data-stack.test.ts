@@ -183,3 +183,61 @@ describe.each(DEPLOY_ENVIRONMENTS)("the %s templates bucket", (environment) => {
     });
   });
 });
+
+describe.each([
+  ["dev", "Delete"],
+  ["prod", "Retain"],
+] as const)("the %s files bucket", (environment, policy) => {
+  const template = Template.fromStack(stageFor(environment).data);
+  const name = `certqr-${environment}-files-778355769242`;
+
+  // It holds children's names, so a removed file must not linger.
+  test("is private, drops old versions, delete markers and renders", () => {
+    template.hasResource("AWS::S3::Bucket", {
+      DeletionPolicy: policy,
+      Properties: Match.objectLike({
+        BucketName: name,
+        VersioningConfiguration: { Status: "Enabled" },
+        LifecycleConfiguration: {
+          Rules: [
+            Match.objectLike({
+              NoncurrentVersionExpiration: { NoncurrentDays: 1 },
+              ExpiredObjectDeleteMarker: true,
+              Status: "Enabled",
+            }),
+            Match.objectLike({
+              ExpirationInDays: 1,
+              Prefix: "renders/",
+              Status: "Enabled",
+            }),
+          ],
+        },
+        PublicAccessBlockConfiguration: {
+          BlockPublicAcls: true,
+          BlockPublicPolicy: true,
+          IgnorePublicAcls: true,
+          RestrictPublicBuckets: true,
+        },
+      }),
+    });
+  });
+
+  test("refuses requests without TLS", () => {
+    const [bucket] = Object.keys(
+      template.findResources("AWS::S3::Bucket", {
+        Properties: { BucketName: name },
+      }),
+    );
+    template.hasResourceProperties("AWS::S3::BucketPolicy", {
+      Bucket: { Ref: bucket },
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Effect: "Deny",
+            Condition: { Bool: { "aws:SecureTransport": "false" } },
+          }),
+        ]),
+      },
+    });
+  });
+});

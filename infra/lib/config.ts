@@ -13,6 +13,9 @@ export const config = {
     repo: "certqr",
     repoId: "1485398900",
   },
+  // AWS's own prefix list for the S3 gateway endpoint in this region. Check with
+  // `aws ec2 describe-managed-prefix-lists` before the first deploy.
+  gatewayPrefixLists: { s3: "pl-6ca54005" },
   // Google client IDs are public; the matching secrets are in Secrets Manager.
   auth: {
     dev: {

@@ -9,7 +9,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: [["list"], ["html", { open: "never" }]],
   use: { baseURL: URL, trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // Drives its own Chromium, to run hostile templates through the renderer.
+    { name: "render", testDir: "services/render/e2e" },
+  ],
   webServer: {
     command: "pnpm --filter web dev",
     url: URL,

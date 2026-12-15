@@ -31,3 +31,22 @@ Chosen option: **Headless Chromium on Lambda (`@sparticuz/chromium` with `puppet
 
 - Good, because it renders the arbitrary CSS of AI-made templates.
 - Bad, because the SSRF risk must be handled by design: no internet route, and every request except `data:` URLs blocked.
+
+## Amendment (15 December 2026): zip package, not a container image
+
+The render function ships as a zip on x86_64, built by `NodejsFunction` with `@sparticuz/chromium` 158.0.1 and `puppeteer-core` 26.0.0 installed as packages. The two versions move together.
+
+- No ECR repository, image build or image scanning is needed, and the function fits the zip size limit.
+- x86_64 because the npm package of `@sparticuz/chromium` ships x64 binaries only.
+- The launch arguments of `@sparticuz/chromium` that turn off web security and allow mixed content are removed.
+- Chromium is also given a proxy that does not exist. The SSRF tests showed that it opens a TCP connection for a frame, an object or a meta refresh before request interception can refuse it.
+
+- The renderer stops after 20 seconds and prints at most 2 pages (T14).
+- The VPC has an S3 gateway endpoint only. The DynamoDB endpoint and the function's grant on job items come with the card whose code calls DynamoDB.
+- The render function may write only under `renders/` in the files bucket, in its role and in the endpoint policy. Files there expire after a day. A file that must last is copied to a key of its own, which the issuing card records.
+- The files bucket is versioned, so expiry takes two lifecycle steps: a delete marker a day after the render, then the old version a day after that. S3 runs lifecycle once a day, so a render, which carries a child's name, can live up to about three days. This is longer than the 24 hours of US-10 for a deleted class; it is a residual risk for the operator to accept, and the erasure job must delete the versions explicitly if the target is to hold (see the erasure set in the data model).
+- The browser is closed and started again after any failed render, and a launch that takes over 15 seconds fails.
+
+Residual risks: Chromium runs without its own sandbox on Lambda, so the isolated subnets and the narrow IAM role are the containment. DNS queries still go to the VPC resolver.
+
+Cold and warm render times are measured after the dev deploy with `node services/render/scripts/measure-render.mjs`.

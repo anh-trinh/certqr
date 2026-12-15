@@ -1,0 +1,10 @@
+{
+  "name": "@certqr/render",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@sparticuz/chromium": "158.0.1",
+    "puppeteer-core": "26.0.0"
+  }
+}

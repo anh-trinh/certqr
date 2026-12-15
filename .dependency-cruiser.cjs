@@ -24,6 +24,14 @@ module.exports = {
         ],
       },
     },
+    {
+      name: "render-independent-of-api",
+      severity: "error",
+      comment:
+        "The render bundle must not contain API source. Tests may compare the two.",
+      from: { path: "^services/render/src", pathNot: "[.]test[.]ts$" },
+      to: { path: "^services/api/" },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },
