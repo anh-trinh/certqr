@@ -47,6 +47,8 @@ The render function ships as a zip on x86_64, built by `NodejsFunction` with `@s
 - The files bucket is versioned, so expiry takes two lifecycle steps: a delete marker a day after the render, then the old version a day after that. S3 runs lifecycle once a day, so a render, which carries a child's name, can live up to about three days. This is longer than the 24 hours of US-10 for a deleted class; it is a residual risk for the operator to accept, and the erasure job must delete the versions explicitly if the target is to hold (see the erasure set in the data model).
 - The browser is closed and started again after any failed render, and a launch that takes over 15 seconds fails.
 
+Measured on dev on 16 December 2026 with `services/render/scripts/measure-render.mjs`, a PNG of `library/pixel.html` on the function above (x86_64, 2048 MB): cold p50 4602 ms and p95 5846 ms over 10 runs; warm p50 804 ms and p95 823 ms over 20 runs. Warm p95 is under the 5 second gate. A cold start costs about 4 seconds more than a warm render, so the caller must allow for it. A PDF was not measured.
+
 Residual risks: Chromium runs without its own sandbox on Lambda, so the isolated subnets and the narrow IAM role are the containment. DNS queries still go to the VPC resolver.
 
 Cold and warm render times are measured after the dev deploy with `node services/render/scripts/measure-render.mjs`.
