@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.4.0](https://github.com/anh-trinh/certqr/compare/v0.3.0...v0.4.0) (2026-12-16)
+
+
+### Added
+
+* **api:** add http api with jwt authorizer ([#92](https://github.com/anh-trinh/certqr/issues/92)) ([528f778](https://github.com/anh-trinh/certqr/commit/528f77894e6b2aea67e1b3e5a637ffc3bfb96d31)), closes [#37](https://github.com/anh-trinh/certqr/issues/37)
+* **render:** add isolated chromium render worker ([#106](https://github.com/anh-trinh/certqr/issues/106)) ([cf651e6](https://github.com/anh-trinh/certqr/commit/cf651e64b2c0842559139e6e14bbfa4d5cfeadec)), closes [#44](https://github.com/anh-trinh/certqr/issues/44)
+* **templates:** add versioned templates and library ([#103](https://github.com/anh-trinh/certqr/issues/103)) ([2464cd9](https://github.com/anh-trinh/certqr/commit/2464cd99e58b83ceefc74d74ea739e04801c08e2)), closes [#42](https://github.com/anh-trinh/certqr/issues/42)
+* **templates:** sanitise and check template html ([#104](https://github.com/anh-trinh/certqr/issues/104)) ([2901f08](https://github.com/anh-trinh/certqr/commit/2901f089126e9212f11ce082c96a9939b76af55c)), closes [#43](https://github.com/anh-trinh/certqr/issues/43)
+* **web:** add workspace and member pages ([#97](https://github.com/anh-trinh/certqr/issues/97)) ([7d3d94e](https://github.com/anh-trinh/certqr/commit/7d3d94ed408d143207b23637a63f2b94cb4f1e7d)), closes [#40](https://github.com/anh-trinh/certqr/issues/40)
+* **web:** preview templates safely ([#108](https://github.com/anh-trinh/certqr/issues/108)) ([81693c9](https://github.com/anh-trinh/certqr/commit/81693c9daefff1d027198b793014860a99ce6c2b)), closes [#45](https://github.com/anh-trinh/certqr/issues/45)
+* **web:** serve spa from cloudfront with sign-in ([#90](https://github.com/anh-trinh/certqr/issues/90)) ([30d6554](https://github.com/anh-trinh/certqr/commit/30d655455b2f6aecc7bd044435ef37ef2a76f392)), closes [#84](https://github.com/anh-trinh/certqr/issues/84)
+* **workspaces:** add workspaces with role policy ([#93](https://github.com/anh-trinh/certqr/issues/93)) ([0d1e3a8](https://github.com/anh-trinh/certqr/commit/0d1e3a8150611a6f22de8afdb3617e4c3f41b488)), closes [#38](https://github.com/anh-trinh/certqr/issues/38)
+* **workspaces:** invite members by email ([#94](https://github.com/anh-trinh/certqr/issues/94)) ([80e2b36](https://github.com/anh-trinh/certqr/commit/80e2b3628f04e1433cff7a640bd6b7b5184404b5)), closes [#39](https://github.com/anh-trinh/certqr/issues/39)
+
+
+### Fixed
+
+* keep the invite copy message from being wiped ([#102](https://github.com/anh-trinh/certqr/issues/102)) ([b6f3ba8](https://github.com/anh-trinh/certqr/commit/b6f3ba8c9c46ef24f3d1a6b9eb2abbc8527c2c2a))
+
 ## [0.3.0](https://github.com/anh-trinh/certqr/compare/v0.2.0...v0.3.0) (2026-12-08)
 
 
