@@ -52,6 +52,15 @@ describe("render handler", () => {
     expect(written[0]![2]).toBe("application/pdf");
   });
 
+  test("writes a preview under previews/, which expires in a day", async () => {
+    const { handler, written } = setUp();
+
+    const { key } = await handler({ ...EVENT, prefix: "previews" });
+
+    expect(key).toBe("previews/id-1.png");
+    expect(written[0]![0]).toBe("previews/id-1.png");
+  });
+
   test("keeps the browser for the next render", async () => {
     const { handler, launches } = setUp();
 
@@ -97,6 +106,8 @@ describe("render handler", () => {
     ["a climbing key", { ...EVENT, templateKey: "library/../web/a.html" }],
     ["a key that is not HTML", { ...EVENT, templateKey: "library/a.json" }],
     ["another format", { ...EVENT, format: "svg" }],
+    ["a prefix the role cannot write", { ...EVENT, prefix: "workspace" }],
+    ["a climbing prefix", { ...EVENT, prefix: "previews/../x" }],
     ["no values", { ...EVENT, values: undefined }],
     ["a value that is not text", { ...EVENT, values: { skills: 1 } }],
     ["a list of values", { ...EVENT, values: ["Nova"] }],

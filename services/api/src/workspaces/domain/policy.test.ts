@@ -47,6 +47,7 @@ const OPERATIONS: Record<string, Action | "caller"> = {
   "POST /workspaces": "caller",
   "POST /invites/accept": "caller",
   "GET /library": "caller",
+  "GET /library/{libraryId}": "caller",
   [`GET ${WS}`]: "workspace:read",
   [`GET ${WS}/members`]: "members:list",
   [`GET ${WS}/invites`]: "invites:list",
@@ -57,6 +58,8 @@ const OPERATIONS: Record<string, Action | "caller"> = {
   [`POST ${WS}/templates/check`]: "templates:create",
   [`POST ${WS}/templates/{templateId}/versions`]: "templates:create",
   [`GET ${WS}/templates/{templateId}/versions/{version}`]: "templates:list",
+  [`POST ${WS}/templates/{templateId}/versions/{version}/preview`]:
+    "templates:create",
   [`GET ${WS}/classes`]: "classes:list",
   [`POST ${WS}/classes`]: "classes:create",
   [`DELETE ${CLASS}`]: "classes:delete",

@@ -43,7 +43,7 @@ The render function ships as a zip on x86_64, built by `NodejsFunction` with `@s
 
 - The renderer stops after 20 seconds and prints at most 2 pages (T14).
 - The VPC has an S3 gateway endpoint only. The DynamoDB endpoint and the function's grant on job items come with the card whose code calls DynamoDB.
-- The render function may write only under `renders/` in the files bucket, in its role and in the endpoint policy. Files there expire after a day. A file that must last is copied to a key of its own, which the issuing card records.
+- The render function may write only under `renders/` and `previews/` in the files bucket, in its role and in the endpoint policy. Files under both expire after a day. `previews/` holds the exact preview of a template (M2.4), which the API reads back through a link signed for five minutes. A file that must last is copied to a key of its own, which the issuing card records.
 - The files bucket is versioned, so expiry takes two lifecycle steps: a delete marker a day after the render, then the old version a day after that. S3 runs lifecycle once a day, so a render, which carries a child's name, can live up to about three days. This is longer than the 24 hours of US-10 for a deleted class; it is a residual risk for the operator to accept, and the erasure job must delete the versions explicitly if the target is to hold (see the erasure set in the data model).
 - The browser is closed and started again after any failed render, and a launch that takes over 15 seconds fails.
 

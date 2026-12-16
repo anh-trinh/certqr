@@ -10,6 +10,7 @@ import {
 } from "aws-cdk-lib";
 import type { Construct } from "constructs";
 import { config, webBucketName, type DeployEnvironment } from "./config.ts";
+import { filesBucketNameFor } from "./data-stack.ts";
 
 // A path with no file extension is a client route. CloudFront Functions JS 2.0.
 const SPA_ROUTING = `function handler(event) {
@@ -103,9 +104,15 @@ function securityHeaders(
     `https://cognito-idp.${config.region}.amazonaws.com`,
     `https://${domainPrefix}.auth.${config.region}.amazoncognito.com`,
   ];
+  // Where the exact preview's PNG is read from, by a link signed for 5 minutes.
+  const previewOrigin = `https://${filesBucketNameFor(environment)}.s3.${config.region}.amazonaws.com/previews/`;
+  // No script-src: scripts stay on 'self'. The inline styles are for the
+  // template preview, a sandboxed srcdoc frame that inherits this policy.
   const contentSecurityPolicy = [
     "default-src 'self'",
     `connect-src 'self' ${signInOrigins.join(" ")}`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: ${previewOrigin}`,
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

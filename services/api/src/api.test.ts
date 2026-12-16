@@ -5,22 +5,27 @@ afterEach(() => {
   vi.resetModules();
 });
 
-test.each(["TABLE_NAME", "APP_URL", "TEMPLATES_BUCKET"])(
-  "does not start without %s",
-  async (name) => {
-    vi.stubEnv("TABLE_NAME", "certqr-test-main");
-    vi.stubEnv("APP_URL", "https://app.example.test");
-    vi.stubEnv("TEMPLATES_BUCKET", "certqr-test-templates");
-    vi.stubEnv(name, "");
+const SETTINGS = {
+  TABLE_NAME: "certqr-test-main",
+  APP_URL: "https://app.example.test",
+  TEMPLATES_BUCKET: "certqr-test-templates",
+  FILES_BUCKET: "certqr-test-files",
+  RENDER_FUNCTION: "certqr-test-render",
+};
 
-    await expect(import("./api.ts")).rejects.toThrow(name);
-  },
-);
+test.each(Object.keys(SETTINGS))("does not start without %s", async (name) => {
+  for (const [key, value] of Object.entries(SETTINGS)) {
+    vi.stubEnv(key, value);
+  }
+  vi.stubEnv(name, "");
+
+  await expect(import("./api.ts")).rejects.toThrow(name);
+});
 
 test("starts with its settings", async () => {
-  vi.stubEnv("TABLE_NAME", "certqr-test-main");
-  vi.stubEnv("APP_URL", "https://app.example.test");
-  vi.stubEnv("TEMPLATES_BUCKET", "certqr-test-templates");
+  for (const [key, value] of Object.entries(SETTINGS)) {
+    vi.stubEnv(key, value);
+  }
 
   await expect(import("./api.ts")).resolves.toHaveProperty("handler");
 });

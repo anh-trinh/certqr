@@ -20,10 +20,15 @@ export interface RenderResult {
   blocked: number;
 }
 
+// Each prefix has its own lifecycle and its own write grant.
+const PREFIXES = ["renders", "previews"] as const;
+type Prefix = (typeof PREFIXES)[number];
+
 interface RenderRequest {
   templateKey: string;
   values: Record<string, string>;
   format: Format;
+  prefix: Prefix;
 }
 
 // Only stored templates, and no ".." to climb out of them.
@@ -50,19 +55,22 @@ function isValues(input: unknown): input is Record<string, string> {
 }
 
 function parseRequest(event: unknown): RenderRequest {
-  const { templateKey, values, format } = (event ?? {}) as Record<
-    string,
-    unknown
-  >;
+  const {
+    templateKey,
+    values,
+    format,
+    prefix = "renders",
+  } = (event ?? {}) as Record<string, unknown>;
   if (
     typeof templateKey !== "string" ||
     !TEMPLATE_KEY.test(templateKey) ||
     (format !== "png" && format !== "pdf") ||
+    !PREFIXES.some((allowed) => allowed === prefix) ||
     !isValues(values)
   ) {
     throw new DomainError("invalid");
   }
-  return { templateKey, values, format };
+  return { templateKey, values, format, prefix: prefix as Prefix };
 }
 
 export function createHandler(dependencies: HandlerDependencies) {
@@ -71,7 +79,7 @@ export function createHandler(dependencies: HandlerDependencies) {
   let browser: Browser | undefined;
 
   return async (event: unknown): Promise<RenderResult> => {
-    const { templateKey, values, format } = parseRequest(event);
+    const { templateKey, values, format, prefix } = parseRequest(event);
     const html = await readTemplate(templateKey);
     const current = browser?.connected ? browser : (browser = await launch());
     let rendered: Rendered;
@@ -88,7 +96,7 @@ export function createHandler(dependencies: HandlerDependencies) {
       throw error;
     }
     const { bytes, blocked } = rendered;
-    const key = `renders/${newId()}.${format}`;
+    const key = `${prefix}/${newId()}.${format}`;
     await writeFile(key, bytes, CONTENT_TYPES[format]);
     return { key, bytes: bytes.length, blocked };
   };

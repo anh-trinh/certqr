@@ -6,6 +6,12 @@ const AUTHORITY = "https://issuer.example.test/pool";
 const EMAIL = "sam.sample@example.test";
 const CORS = { "access-control-allow-origin": "*" };
 
+// A page of the certificate's shape, to draw in the preview frame.
+const LIBRARY_HTML =
+  "<style>body{margin:0;display:grid;place-items:center;height:100vh;" +
+  "background:#e6f0ea;color:#14213d;font:48px serif}</style>" +
+  "<p>{{student_name}}</p>";
+
 export type Reply = [status: number, body?: unknown];
 
 const base64 = (value: object) =>
@@ -54,6 +60,27 @@ async function mockSignIn(page: Page): Promise<void> {
   );
 }
 
+// The template page's calls: a library with one template, and a save and a
+// preview that work.
+function templateAnswer(key: string, origin: string): Reply | undefined {
+  const preview =
+    "POST /api/workspaces/ws-1/templates/tpl-1/versions/1/preview";
+  const answers: Record<string, Reply> = {
+    "GET /api/library": [
+      200,
+      { items: [{ id: "space", name: "Space explorer" }] },
+    ],
+    "GET /api/workspaces/ws-1/templates": [200, { items: [] }],
+    "GET /api/library/space": [
+      200,
+      { id: "space", name: "Space explorer", html: LIBRARY_HTML, fields: [] },
+    ],
+    "POST /api/workspaces/ws-1/templates": [201, { id: "tpl-1", version: 1 }],
+    [preview]: [200, { url: `${origin}/preview.png`, expiresInSeconds: 300 }],
+  };
+  return answers[key];
+}
+
 // `replies` replaces an answer by "METHOD /path"; null never answers.
 export async function mockApp(
   page: Page,
@@ -77,6 +104,8 @@ export async function mockApp(
         { items: [{ sub: "fake-subject", email: EMAIL, role: "owner" }] },
       ];
     }
+    const templated = templateAnswer(key, origin);
+    if (templated) return templated;
     if (key === "POST /api/workspaces/ws-1/invites") {
       const link = `${origin}/invite#token=fake-invite-token`;
       return [201, { id: "invite-1", link }];

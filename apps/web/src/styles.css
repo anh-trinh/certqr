@@ -229,3 +229,39 @@ table.register {
 table.register :is(th, td):last-child {
   white-space: nowrap;
 }
+
+/* A preview is a proof: a sheet of A4 paper, mounted inside a double rule. The
+   caption says what the sheet is, since only the exact one can be trusted. */
+.proof {
+  margin: 1.5rem 0.75rem 2rem;
+}
+
+.sheet {
+  position: relative;
+  aspect-ratio: 297 / 210;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  outline: 4px double var(--ink);
+  outline-offset: 0.5rem;
+}
+
+/* Drawn at the size the renderer uses, then shrunk to the sheet. */
+.sheet iframe {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  border: 0;
+  background: var(--paper);
+  transform-origin: 0 0;
+}
+
+.sheet img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.proof figcaption {
+  margin-top: 1.25rem;
+}

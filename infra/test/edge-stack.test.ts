@@ -168,17 +168,23 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s web delivery", (environment) => {
     expect(distribution().DefaultCacheBehavior.ResponseHeadersPolicyId).toEqual(
       { Ref: policy.logicalId },
     );
-    // No script-src, so scripts fall back to 'self' with no unsafe-inline.
+    // No script-src, so scripts fall back to 'self' with no unsafe-inline. A
+    // template preview is a srcdoc frame, which inherits this policy: it needs
+    // inline styles and the signed link to a preview PNG, and nothing more.
     expect(headers.ContentSecurityPolicy).toEqual({
       ContentSecurityPolicy: [
         "default-src 'self'",
         `connect-src 'self' https://cognito-idp.ap-southeast-2.amazonaws.com https://${domainPrefix}.auth.ap-southeast-2.amazoncognito.com`,
+        "style-src 'self' 'unsafe-inline'",
+        `img-src 'self' data: https://certqr-${environment}-files-${config.account}.s3.ap-southeast-2.amazonaws.com/previews/`,
         "object-src 'none'",
         "base-uri 'none'",
         "frame-ancestors 'none'",
       ].join("; "),
       Override: true,
     });
+    const policyText = headers.ContentSecurityPolicy.ContentSecurityPolicy;
+    expect(policyText).not.toContain("script-src");
     expect(headers.StrictTransportSecurity).toEqual({
       AccessControlMaxAgeSec: 31_536_000,
       IncludeSubdomains: true,

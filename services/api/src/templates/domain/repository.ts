@@ -16,5 +16,6 @@ export interface TemplateRepository {
     workspaceId: string,
     templateId: string,
     version: number,
-  ): Promise<(TemplateVersion & { html: string }) | undefined>;
+    // s3Key is for the renderer, which reads the stored object itself.
+  ): Promise<(TemplateVersion & { html: string; s3Key: string }) | undefined>;
 }

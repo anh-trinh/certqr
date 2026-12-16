@@ -112,12 +112,13 @@ export function dynamoS3Templates(
       );
       if (!Item) return undefined;
       const found = toVersion(Item);
+      const s3Key = text(Item, "s3Key");
       const { Body } = await s3.send(
-        new GetObjectCommand({ Bucket: bucket, Key: text(Item, "s3Key") }),
+        new GetObjectCommand({ Bucket: bucket, Key: s3Key }),
       );
       if (!Body) throw new Error("template object has no body");
       const html = verified(await Body.transformToString(), found.hash);
-      return { ...found, html };
+      return { ...found, html, s3Key };
     },
   };
 }
