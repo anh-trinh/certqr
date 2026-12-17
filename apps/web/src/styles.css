@@ -155,6 +155,36 @@ select {
   border-radius: 0.25rem;
 }
 
+input[type="color"] {
+  width: 5rem;
+  padding: 0.25rem;
+}
+
+textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 45rem;
+  padding: 0.75rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 0.25rem;
+}
+
+/* A prompt is copied whole, so it reads as code. */
+.prompt textarea {
+  margin-bottom: 0.75rem;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.9rem;
+}
+
+textarea:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
 input[aria-invalid="true"] {
   border-color: var(--alarm);
 }

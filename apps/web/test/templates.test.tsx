@@ -513,6 +513,198 @@ describe("a member who cannot author", () => {
   );
 });
 
+describe("the prompt builder", () => {
+  const typeInto = async (label: string, value: string) =>
+    fireEvent.change(await screen.findByLabelText(label), {
+      target: { value },
+    });
+  const promptText = async () =>
+    (
+      (await screen.findByLabelText(
+        "Prompt for your AI tool",
+      )) as HTMLTextAreaElement
+    ).value;
+
+  test("builds the prompt from what the editor types", async () => {
+    page();
+    await show();
+
+    await typeInto("Theme", "dinosaur detectives");
+    await typeInto("Course", "Scratch Level 2");
+
+    const prompt = await promptText();
+    expect(prompt).toContain("dinosaur detectives");
+    expect(prompt).toContain("Scratch Level 2");
+    expect(prompt).toContain("{{student_name}}");
+  });
+
+  test("copies the prompt and says so", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    page();
+    await show();
+    await typeInto("Theme", "space");
+
+    await click("Copy prompt");
+
+    expect(writeText).toHaveBeenCalledWith(await promptText());
+    expect(await screen.findByText(/^Copied/)).toBeDefined();
+  });
+
+  test("tells the editor to copy by hand when the browser refuses", async () => {
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: () => Promise.reject(new Error("denied")) },
+    });
+    page();
+    await show();
+
+    await click("Copy prompt");
+
+    expect(await screen.findByText(/Copying did not work/)).toBeDefined();
+  });
+
+  test("forgets that it was copied when the prompt changes", async () => {
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: () => Promise.resolve() },
+    });
+    page();
+    await show();
+    await click("Copy prompt");
+    await screen.findByText(/^Copied/);
+
+    await typeInto("Theme", "ocean");
+
+    expect(screen.queryByText(/^Copied/)).toBeNull();
+  });
+
+  test.each(["issuer", "viewer"])("is not offered to the %s", async (role) => {
+    page({}, role);
+    await show();
+    await screen.findByLabelText("Template");
+
+    expect(screen.queryByText("Ask an AI tool for a template")).toBeNull();
+    expect(screen.queryByLabelText("HTML from your AI tool")).toBeNull();
+  });
+});
+
+describe("checking what an AI tool made", () => {
+  const CHECK = `POST ${WS}/templates/check`;
+  const FINDINGS = [
+    { code: "missing-qr-code", fix: "add-qr-bottom-right" },
+    { code: "unknown-field", fix: "remove-field", detail: "pet_name" },
+  ];
+  const paste = async (html: string) =>
+    fireEvent.change(await screen.findByLabelText("HTML from your AI tool"), {
+      target: { value: html },
+    });
+
+  test("sends the pasted HTML and lists what is wrong", async () => {
+    const fetch = page({
+      [CHECK]: [[200, { html: "<p>clean</p>", findings: FINDINGS }]],
+    });
+    await show();
+    await paste("<p>pasted</p>");
+
+    await click("Check HTML");
+
+    expect(await screen.findByText("2 problems found.")).toBeDefined();
+    expect(screen.getByText("The QR code is missing.")).toBeDefined();
+    expect(screen.getByText(/not have.*\(pet_name\)/)).toBeDefined();
+    const [url, init] = posts(fetch)[0]!;
+    expect(url).toBe(`${WS}/templates/check`);
+    expect(JSON.parse(init!.body as string)).toEqual({ html: "<p>pasted</p>" });
+  });
+
+  test("builds a fix-it prompt from the cleaned HTML and the findings", async () => {
+    page({ [CHECK]: [[200, { html: "<p>clean</p>", findings: FINDINGS }]] });
+    await show();
+    await paste("<p>pasted</p>");
+    await click("Check HTML");
+    await screen.findByText("2 problems found.");
+
+    await click("Ask AI to fix");
+
+    const prompt = (
+      (await screen.findByLabelText(
+        "Fix-it prompt for your AI tool",
+      )) as HTMLTextAreaElement
+    ).value;
+    expect(prompt).toContain("<p>clean</p>");
+    expect(prompt).not.toContain("<p>pasted</p>");
+    expect(prompt).toContain("missing-qr-code");
+    expect(prompt).toContain("pet_name");
+  });
+
+  test("says there is nothing to fix and offers no fix", async () => {
+    page({ [CHECK]: [[200, { html: "<p>ok</p>", findings: [] }]] });
+    await show();
+    await paste("<p>ok</p>");
+
+    await click("Check HTML");
+
+    expect(await screen.findByText("No problems found.")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Ask AI to fix" })).toBeNull();
+  });
+
+  test("drops the result when the pasted text changes", async () => {
+    page({ [CHECK]: [[200, { html: "<p>clean</p>", findings: FINDINGS }]] });
+    await show();
+    await paste("<p>pasted</p>");
+    await click("Check HTML");
+    await screen.findByText("2 problems found.");
+
+    await paste("<p>other</p>");
+
+    expect(screen.queryByText("2 problems found.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask AI to fix" })).toBeNull();
+  });
+
+  test.each<Reply>([[500], [200, { html: "x" }]])(
+    "shows an error when the check fails or the reply is unreadable",
+    async (...reply) => {
+      page({ [CHECK]: [reply] });
+      await show();
+      await paste("<p>pasted</p>");
+
+      await click("Check HTML");
+
+      expect((await screen.findByRole("alert")).textContent).toContain(
+        "Something went wrong",
+      );
+    },
+  );
+
+  test("checks nothing when the box is empty", async () => {
+    const fetch = page();
+    await show();
+
+    await click("Check HTML");
+
+    expect(posts(fetch)).toHaveLength(0);
+  });
+
+  test("sends one check however many times the button is pressed", async () => {
+    let finish: (reply: Response) => void = () => undefined;
+    const fetch = page();
+    const answer = fetch.getMockImplementation()!;
+    fetch.mockImplementation((url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? new Promise<Response>((resolve) => (finish = resolve))
+        : answer(url, init),
+    );
+    await show();
+    await paste("<p>pasted</p>");
+    const button = await screen.findByRole("button", { name: "Check HTML" });
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(posts(fetch)).toHaveLength(1);
+    finish(new Response(JSON.stringify({ html: "x", findings: [] })));
+    await screen.findByText("No problems found.");
+  });
+});
+
 describe("the workspace page", () => {
   test("links to its templates", async () => {
     page({
