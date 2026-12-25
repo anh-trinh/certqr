@@ -83,6 +83,14 @@ describe("buildFixPrompt", () => {
     expect(prompt).toMatch(/one corrected html file/i);
   });
 
+  test("fences the HTML with more backticks than the HTML contains", () => {
+    const html = "<p>```</p>\n<pre>````</pre>";
+
+    const prompt = buildFixPrompt(html, []);
+
+    expect(prompt).toContain("`````html\n" + html + "\n`````");
+  });
+
   test("still asks for one file when a fix key is unknown", () => {
     const prompt = buildFixPrompt(HTML, [{ code: "new-code", fix: "new-fix" }]);
 

@@ -22,7 +22,7 @@ export function PromptBuilder() {
 
   return (
     <section aria-labelledby="prompt-heading">
-      <h2 id="prompt-heading">Ask an AI tool for a template</h2>
+      <h2 id="prompt-heading">Ask an AI tool for a design</h2>
       <p>
         Fill in the look you want, copy the prompt, and paste it into any AI
         tool. This app does not send anything to an AI service.

@@ -96,10 +96,17 @@ function describe(finding: PromptFinding): string {
   return `- ${finding.code}${detail}: ${instruction}`;
 }
 
+// A longer fence than any run of backticks in the HTML, so it cannot close early.
+const fenceFor = (html: string) =>
+  "`".repeat(
+    Math.max(3, ...[...html.matchAll(/`+/g)].map((m) => m[0].length + 1)),
+  );
+
 export function buildFixPrompt(
   html: string,
   findings: PromptFinding[],
 ): string {
+  const fence = fenceFor(html);
   return [
     "The HTML file below is a certificate template. A checker found these problems:",
     ...findings.map(describe),
@@ -107,8 +114,8 @@ export function buildFixPrompt(
     "Fix every problem. Change nothing else about the design. Keep every {{field}} as written.",
     "Reply with one corrected HTML file only.",
     "",
-    "```html",
+    `${fence}html`,
     html,
-    "```",
+    fence,
   ].join("\n");
 }

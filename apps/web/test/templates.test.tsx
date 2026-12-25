@@ -582,7 +582,7 @@ describe("the prompt builder", () => {
     await show();
     await screen.findByLabelText("Template");
 
-    expect(screen.queryByText("Ask an AI tool for a template")).toBeNull();
+    expect(screen.queryByText("Ask an AI tool for a design")).toBeNull();
     expect(screen.queryByLabelText("HTML from your AI tool")).toBeNull();
   });
 });
@@ -633,6 +633,33 @@ describe("checking what an AI tool made", () => {
     expect(prompt).not.toContain("<p>pasted</p>");
     expect(prompt).toContain("missing-qr-code");
     expect(prompt).toContain("pet_name");
+  });
+
+  test("lists two findings with the same code without a key clash", async () => {
+    page({
+      [CHECK]: [
+        [
+          200,
+          {
+            html: "x",
+            findings: [
+              { code: "unknown-font", fix: "use-house-font" },
+              { code: "unknown-font", fix: "use-house-font" },
+            ],
+          },
+        ],
+      ],
+    });
+    await show();
+    await paste("<p>pasted</p>");
+
+    await click("Check HTML");
+
+    expect(await screen.findAllByText(/not one of ours/)).toHaveLength(2);
+    const complaints = vi
+      .mocked(console.error)
+      .mock.calls.filter(([message]) => String(message).includes("same key"));
+    expect(complaints).toHaveLength(0);
   });
 
   test("says there is nothing to fix and offers no fix", async () => {

@@ -91,8 +91,8 @@ export function PasteCheck({ api, base }: PasteCheckProps) {
       {findings.length > 0 && checked && (
         <>
           <ul>
-            {findings.map(({ code, detail }) => (
-              <li key={`${code}:${detail ?? ""}`}>
+            {findings.map(({ code, detail }, index) => (
+              <li key={`${index}:${code}:${detail ?? ""}`}>
                 {PLAIN[code] ?? code}
                 {detail ? ` (${detail})` : ""}
               </li>
