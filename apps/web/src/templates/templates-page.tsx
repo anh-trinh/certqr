@@ -5,6 +5,8 @@ import { Page, type SessionProps } from "../auth/page.tsx";
 import { LoadProblem, TextField } from "../forms.tsx";
 import { Chosen, type SavedAs } from "./chosen-template.tsx";
 import { allReady, readLibrary, readSaved, readWorkspace } from "./loaders.ts";
+import { PasteCheck } from "./paste-check.tsx";
+import { PromptBuilder } from "./prompt-builder.tsx";
 import { DEFAULT_LONG_NAME, MAX_LONG_NAME_LENGTH } from "./sample.ts";
 import { TemplatePicker } from "./template-picker.tsx";
 
@@ -87,6 +89,12 @@ export function TemplatesPage({
                 setSavedLibrary((now) => ({ ...now, [libraryId]: made }))
               }
             />
+          )}
+          {AUTHORS.includes(ready.a.role) && (
+            <>
+              <PromptBuilder />
+              <PasteCheck api={api} base={base} />
+            </>
           )}
         </>
       )}
