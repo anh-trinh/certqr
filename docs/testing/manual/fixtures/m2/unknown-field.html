@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fixture unknown-field</title>
+
+    <style>
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+      body {
+        width: 297mm;
+        height: 210mm;
+        font-family: "Nunito";
+      }
+    </style>
+  </head>
+  <body>
+    <div data-fit>{{student_name}}</div>
+    <p>{{course_name}} {{issue_date}}</p>
+    <img alt="QR code" style="width: 30mm; height: 30mm" src="{{qr_code}}" />
+    <p>{{favourite_colour}}</p>
+  </body>
+</html>
