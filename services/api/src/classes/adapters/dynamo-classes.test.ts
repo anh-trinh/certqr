@@ -11,7 +11,12 @@ import { describe, expect, test } from "vitest";
 import { dynamoClasses } from "./dynamo-classes.ts";
 
 const TABLE = "certqr-test-main";
-const ROW = { givenName: "Mai", familyName: "Tran", scratchUrl: "u" };
+const ROW = {
+  givenName: "Mai",
+  familyName: "Tran",
+  scratchUrl: "u",
+  projectTitle: "Cat Game",
+};
 
 function setup(...answers: unknown[]) {
   const sent: { constructor: unknown; input: unknown }[] = [];
@@ -81,7 +86,7 @@ describe("addStudents", () => {
 });
 
 describe("updateStudent", () => {
-  test("sets the three fields while the student is pending", async () => {
+  test("sets the four fields while the student is pending", async () => {
     const { repository, sent } = setup();
 
     await repository.updateStudent("c1", "s1", ROW);
@@ -90,13 +95,14 @@ describe("updateStudent", () => {
     expect(sent[0]?.input).toMatchObject({
       Key: { PK: { S: "CLASS#c1" }, SK: { S: "CERT#s1" } },
       UpdateExpression:
-        "SET givenName = :given, familyName = :family, scratchUrl = :url",
+        "SET givenName = :given, familyName = :family, scratchUrl = :url, projectTitle = :title",
       ConditionExpression: "attribute_exists(PK) AND #status = :pending",
       ExpressionAttributeValues: {
         ":pending": { S: "pending" },
         ":given": { S: "Mai" },
         ":family": { S: "Tran" },
         ":url": { S: "u" },
+        ":title": { S: "Cat Game" },
       },
     });
   });
@@ -117,10 +123,17 @@ describe("listStudents", () => {
       givenName: { S: "Mai" },
       familyName: { S: "" },
       scratchUrl: { S: "u" },
+      projectTitle: { S: "Cat Game" },
       status: { S: status },
     });
+    // A removed student has no name, link or title left to read.
+    const removed = {
+      PK: { S: "CLASS#c1" },
+      SK: { S: "CERT#s2" },
+      status: { S: "removed" },
+    };
     const { repository, sent } = setup({
-      Items: [item("s1", "pending"), item("s2", "removed")],
+      Items: [item("s1", "pending"), removed],
     });
 
     const found = await repository.listStudents("c1");
@@ -128,10 +141,29 @@ describe("listStudents", () => {
     expect(sent[0]).toBeInstanceOf(QueryCommand);
     expect(found.map(({ id }) => id)).toEqual(["s1"]);
   });
+
+  test("reads a student saved before titles were kept", async () => {
+    const { repository } = setup({
+      Items: [
+        {
+          PK: { S: "CLASS#c1" },
+          SK: { S: "CERT#s1" },
+          givenName: { S: "Mai" },
+          familyName: { S: "" },
+          scratchUrl: { S: "u" },
+          status: { S: "pending" },
+        },
+      ],
+    });
+
+    const [student] = await repository.listStudents("c1");
+
+    expect(student?.projectTitle).toBe("");
+  });
 });
 
 describe("removeStudent", () => {
-  test("erases the names and the link and keeps the item", async () => {
+  test("erases the names, the link and the title and keeps the item", async () => {
     const { repository, sent } = setup();
 
     await repository.removeStudent("c1", "s1");
@@ -139,7 +171,7 @@ describe("removeStudent", () => {
     expect(sent[0]).toBeInstanceOf(UpdateItemCommand);
     expect(sent[0]?.input).toMatchObject({
       UpdateExpression:
-        "SET #status = :removed REMOVE givenName, familyName, scratchUrl",
+        "SET #status = :removed REMOVE givenName, familyName, scratchUrl, projectTitle",
       ConditionExpression: "attribute_exists(PK) AND #status = :pending",
     });
   });

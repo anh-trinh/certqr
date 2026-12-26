@@ -6,20 +6,24 @@ import type { Api } from "../api.ts";
 import {
   MAX_NAME_LENGTH,
   MAX_ROWS,
+  MAX_TITLE_LENGTH,
   parsePaste,
   type PasteError,
   type StudentRow,
 } from "../../../../services/api/src/classes/domain/parse.ts";
 
-// Room for a full class at the longest names and links, with some slack.
-const MAX_PASTE_LENGTH = 20_000;
+// Room for a full class at the longest names, links and titles, with some slack.
+const MAX_PASTE_LENGTH = 30_000;
 
 const PROBLEMS: Record<PasteError["code"], string> = {
   "missing-name": "the first name is missing.",
-  "bad-characters": "a name has a hidden or control character. Retype it.",
+  "bad-characters":
+    "a name or title has a hidden or control character. Retype it.",
   "name-too-long": `a name is longer than ${String(MAX_NAME_LENGTH)} characters.`,
   "bad-link":
     "the Scratch link must look like https://scratch.mit.edu/projects/123456.",
+  "missing-title": "the project title is missing.",
+  "title-too-long": `the project title is longer than ${String(MAX_TITLE_LENGTH)} characters.`,
   "duplicate-project": "this project is already on an earlier line.",
   "too-many-rows": `a class can have at most ${String(MAX_ROWS)} students.`,
 };
@@ -41,15 +45,13 @@ function Preview({ rows }: { rows: StudentRow[] }) {
   if (rows.length === 0) return null;
   return (
     <table className="register">
-      <caption>
-        Preview: {rows.length} {rows.length === 1 ? "student" : "students"}{" "}
-        ready
-      </caption>
+      <caption>Preview: {students(rows.length)} ready</caption>
       <thead>
         <tr>
           <th scope="col">First name</th>
           <th scope="col">Family name</th>
           <th scope="col">Scratch project</th>
+          <th scope="col">Project title</th>
         </tr>
       </thead>
       <tbody>
@@ -58,6 +60,7 @@ function Preview({ rows }: { rows: StudentRow[] }) {
             <td>{row.givenName}</td>
             <td>{row.familyName}</td>
             <td>{row.scratchUrl.replace("https://scratch.mit.edu/", "")}</td>
+            <td>{row.projectTitle}</td>
           </tr>
         ))}
       </tbody>
@@ -65,12 +68,27 @@ function Preview({ rows }: { rows: StudentRow[] }) {
   );
 }
 
+const students = (count: number) =>
+  `${String(count)} ${count === 1 ? "student" : "students"}`;
+
+// The lines with a problem, so they stay in the box after the rest is saved.
+function linesWith(errors: PasteError[], text: string): string {
+  const lines = text.split(/\r?\n/);
+  return errors.map(({ line }) => lines[line - 1] ?? "").join("\n");
+}
+
+function savedMessage(saved: number, left: number): string {
+  if (left === 0) return `Saved ${students(saved)}.`;
+  const lines = left === 1 ? "1 line was" : `${String(left)} lines were`;
+  return `Saved ${students(saved)}. ${lines} not saved: correct what is left in the box and save again.`;
+}
+
 function refusal(status: number): string {
   if (status === 409) {
     return "Not saved. A Scratch project may already be in this class.";
   }
   return status === 400
-    ? "Not saved. Check every line, and that this class has room."
+    ? "Not saved. Check every line, that no project is in this class already, and that this class has room."
     : SOMETHING_WRONG;
 }
 
@@ -108,7 +126,7 @@ export function PasteStudents({
   async function save(): Promise<void> {
     if (sending.current) return;
     setTried(true);
-    if (rows.length === 0 || errors.length > 0 || tooMany) {
+    if (rows.length === 0 || tooMany) {
       box.current?.focus();
       return;
     }
@@ -116,11 +134,9 @@ export function PasteStudents({
     const { status } = await api(path, { rows });
     sending.current = false;
     if (status === 201) {
-      setText("");
+      setText(linesWith(errors, text));
       setTried(false);
-      setMessage(
-        `Saved ${String(rows.length)} ${rows.length === 1 ? "student" : "students"}.`,
-      );
+      setMessage(savedMessage(rows.length, errors.length));
       onSaved(rows.length);
     } else {
       setFailed(true);
@@ -146,9 +162,9 @@ export function PasteStudents({
           onChange={(event) => change(event.target.value)}
         />
         <p id={`${id}-hint`} className="hint">
-          One student per line: first name, family name and Scratch project
-          link. Copy the three columns from your spreadsheet and paste them
-          here. Up to {room} more students fit in this class.
+          One student per line: first name, family name, Scratch project link
+          and project title. Copy the four columns from your spreadsheet and
+          paste them here. Up to {room} more students fit in this class.
         </p>
       </div>
       <div id={`${id}-problems`}>
@@ -157,7 +173,7 @@ export function PasteStudents({
             Paste at least one student.
           </p>
         )}
-        {tooMany && errors.length === 0 && (
+        {tooMany && (
           <p className="problem">
             This class has {saved} students, so {room} more fit. Remove{" "}
             {rows.length - room} lines.

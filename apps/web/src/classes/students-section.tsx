@@ -36,6 +36,7 @@ export function StudentsSection({ api, path }: { api: Api; path: string }) {
                 <th scope="col">First name</th>
                 <th scope="col">Family name</th>
                 <th scope="col">Scratch project</th>
+                <th scope="col">Project title</th>
               </tr>
             </thead>
             <tbody>
@@ -44,6 +45,7 @@ export function StudentsSection({ api, path }: { api: Api; path: string }) {
                   <td>{student.givenName}</td>
                   <td>{student.familyName}</td>
                   <td>{link(student.scratchUrl)}</td>
+                  <td>{student.projectTitle}</td>
                 </tr>
               ))}
             </tbody>

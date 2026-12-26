@@ -194,11 +194,12 @@ test("classes: paste, preview and line errors", async ({ page }) => {
   await page.getByRole("link", { name: "Scratch Basics" }).click();
   const box = page.getByLabel("Students from your spreadsheet");
   await box.fill(
-    "Mai\tTran\thttps://scratch.mit.edu/projects/1/\nBao\tPham\tnot-a-link",
+    "Mai\tTran\thttps://scratch.mit.edu/projects/1/\tCat Game\nBao\tPham\tnot-a-link",
   );
   await expect(page.getByText(/Line 2:/)).toBeVisible();
   await expectNoViolations(page);
 
+  await box.fill("Bao\tPham\tnot-a-link\tDog Maze");
   await click(page, "Save students");
   await expect(box).toBeFocused();
 });

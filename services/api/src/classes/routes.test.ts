@@ -28,8 +28,18 @@ const NEW_CLASS = {
 };
 const link = (n: number) => `https://scratch.mit.edu/projects/${String(n)}/`;
 const ROWS = [
-  { givenName: "Thắng", familyName: "Nguyễn Đức", scratchUrl: link(1) },
-  { givenName: "Mai", familyName: "Tran", scratchUrl: link(2) },
+  {
+    givenName: "Thắng",
+    familyName: "Nguyễn Đức",
+    scratchUrl: link(1),
+    projectTitle: "Cat Game",
+  },
+  {
+    givenName: "Mai",
+    familyName: "Tran",
+    scratchUrl: link(2),
+    projectTitle: "Dog Maze",
+  },
 ];
 
 let logged: unknown[][];
@@ -104,6 +114,7 @@ function inMemory() {
                 givenName: "",
                 familyName: "",
                 scratchUrl: "",
+                projectTitle: "",
                 status: "removed",
               }
             : s,
@@ -421,7 +432,7 @@ describe("students", () => {
     ).toBe(404);
   });
 
-  test("logs counts and IDs but never a name or a link", async () => {
+  test("logs counts and IDs but never a name, a link or a title", async () => {
     const { call } = await withClass();
 
     await call(ADD, { input: { rows: ROWS } });
@@ -440,6 +451,8 @@ describe("students", () => {
       "Mai",
       "Tran",
       "scratch.mit.edu",
+      "Cat Game",
+      "Dog Maze",
     ]) {
       expect(text).not.toContain(secret);
     }

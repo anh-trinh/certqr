@@ -5,4 +5,4 @@ export const readClasses = (data: unknown) =>
 export const readClass = (data: unknown) =>
   hasStrings(data, "name", "teacherName", "issueDate") ? data : null;
 export const readStudents = (data: unknown) =>
-  listOf(data, "id", "givenName", "familyName", "scratchUrl");
+  listOf(data, "id", "givenName", "familyName", "scratchUrl", "projectTitle");
