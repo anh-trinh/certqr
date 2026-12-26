@@ -26,16 +26,20 @@ export interface PasteResult {
   errors: PasteError[];
 }
 
-type RowProblem = Exclude<PasteError["code"], "too-many-rows">;
+export type RowProblem = Exclude<PasteError["code"], "too-many-rows">;
+
+export function projectIdOf(scratchUrl: string): string | undefined {
+  return SCRATCH_PROJECT.exec(scratchUrl)?.[1];
+}
 
 function cells(line: string): string[] {
   const separator = line.includes("\t") ? "\t" : ",";
   return line.split(separator).map((cell) => cell.normalize("NFC").trim());
 }
 
-function problemWith(
+// `seen` holds the project IDs already taken, in the paste or in the class.
+export function rowProblem(
   row: StudentRow,
-  projectId: string | undefined,
   seen: ReadonlySet<string>,
 ): RowProblem | undefined {
   if (row.givenName === "") return "missing-name";
@@ -45,6 +49,7 @@ function problemWith(
   ) {
     return "name-too-long";
   }
+  const projectId = projectIdOf(row.scratchUrl);
   if (projectId === undefined) return "bad-link";
   if (seen.has(projectId)) return "duplicate-project";
   return undefined;
@@ -68,13 +73,12 @@ export function parsePaste(text: string): PasteResult {
   for (const { content, line } of lines) {
     const [givenName = "", familyName = "", scratchUrl = ""] = cells(content);
     const row = { givenName, familyName, scratchUrl };
-    const projectId = SCRATCH_PROJECT.exec(scratchUrl)?.[1];
-    const code = problemWith(row, projectId, seen);
+    const code = rowProblem(row, seen);
     if (code) {
       errors.push({ line, code });
       continue;
     }
-    seen.add(projectId as string);
+    seen.add(projectIdOf(scratchUrl) ?? "");
     rows.push(row);
   }
   return { rows, errors };

@@ -4,20 +4,20 @@ One DynamoDB table, `certqr-<environment>-main`, with keys `PK` and `SK` and one
 
 ## Item types
 
-| Item               | PK                   | SK                | GSI1PK       | GSI1SK                      | Main attributes                                                                                                        |
-| ------------------ | -------------------- | ----------------- | ------------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Workspace          | `WS#<ws>`            | `META`            |              |                             | name, createdAt                                                                                                        |
-| Membership         | `WS#<ws>`            | `MEMBER#<sub>`    | `USER#<sub>` | `WS#<ws>`                   | role, email                                                                                                            |
-| Owned count        | `USER#<sub>`         | `OWNED`           |              |                             | owned (number of workspaces the user created)                                                                          |
-| Invite             | `INVITE#<tokenHash>` | `META`            | `WS#<ws>`    | `INVITE#<expiresAt>#<hash>` | workspaceId, email, role, expiresAt (epoch seconds, TTL), usedAt, revokedAt                                            |
-| Template version   | `WS#<ws>`            | `TPL#<tpl>#V#<n>` |              |                             | S3 key, content hash, name, createdAt; `<n>` is zero padded to six digits                                              |
-| Class              | `WS#<ws>`            | `CLASS#<class>`   |              |                             | class name, status (`active`, `deleting`), consent flag, who consented and when                                        |
-| Certificate        | `CLASS#<class>`      | `CERT#<cert>`     |              |                             | given name, family name, Scratch link and username, status (`pending`, `issued`, `revoked`, `removed`), issuedAt, hash |
-| Certificate lookup | `CERT#<cert>`        | `META`            |              |                             | ws, class                                                                                                              |
-| Issue job          | `JOB#<job>`          | `META`            |              |                             | ws, class, total, createdAt (TTL)                                                                                      |
-| Idempotency key    | `WS#<ws>`            | `IDEM#<key>`      |              |                             | job ID, request hash, expiresAt (TTL)                                                                                  |
-| Issue row          | `JOB#<job>`          | `ROW#<n>`         |              |                             | certificate ID (TTL)                                                                                                   |
-| Render task        | `JOB#<job>`          | `CERT#<cert>`     |              |                             | state, attempts, startedAt, finishedAt (TTL)                                                                           |
+| Item               | PK                   | SK                | GSI1PK       | GSI1SK                      | Main attributes                                                                                                                    |
+| ------------------ | -------------------- | ----------------- | ------------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace          | `WS#<ws>`            | `META`            |              |                             | name, createdAt                                                                                                                    |
+| Membership         | `WS#<ws>`            | `MEMBER#<sub>`    | `USER#<sub>` | `WS#<ws>`                   | role, email                                                                                                                        |
+| Owned count        | `USER#<sub>`         | `OWNED`           |              |                             | owned (number of workspaces the user created)                                                                                      |
+| Invite             | `INVITE#<tokenHash>` | `META`            | `WS#<ws>`    | `INVITE#<expiresAt>#<hash>` | workspaceId, email, role, expiresAt (epoch seconds, TTL), usedAt, revokedAt                                                        |
+| Template version   | `WS#<ws>`            | `TPL#<tpl>#V#<n>` |              |                             | S3 key, content hash, name, createdAt; `<n>` is zero padded to six digits                                                          |
+| Class              | `WS#<ws>`            | `CLASS#<class>`   |              |                             | class name, teacher name, issue date, template ID and version, status (`active`, `deleting`), consent flag, who consented and when |
+| Certificate        | `CLASS#<class>`      | `CERT#<cert>`     |              |                             | given name, family name, Scratch link and username, status (`pending`, `issued`, `revoked`, `removed`), issuedAt, hash             |
+| Certificate lookup | `CERT#<cert>`        | `META`            |              |                             | ws, class                                                                                                                          |
+| Issue job          | `JOB#<job>`          | `META`            |              |                             | ws, class, total, createdAt (TTL)                                                                                                  |
+| Idempotency key    | `WS#<ws>`            | `IDEM#<key>`      |              |                             | job ID, request hash, expiresAt (TTL)                                                                                              |
+| Issue row          | `JOB#<job>`          | `ROW#<n>`         |              |                             | certificate ID (TTL)                                                                                                               |
+| Render task        | `JOB#<job>`          | `CERT#<cert>`     |              |                             | state, attempts, startedAt, finishedAt (TTL)                                                                                       |
 
 An invite is pending while it has `GSI1PK`: accepting or revoking it removes both index keys. DynamoDB deletes it some time after `expiresAt`, so reads check the time as well.
 
@@ -27,27 +27,29 @@ Library templates ship as files in the templates bucket and have no item.
 
 Every signed-in request first reads the membership item (`PK = WS#<ws>`, `SK = MEMBER#<sub>`). A missing item returns 404 (US-11).
 
-| Story | Pattern                     | Key condition                                                                                        | Index |
-| ----- | --------------------------- | ---------------------------------------------------------------------------------------------------- | ----- |
-| US-01 | List my workspaces          | `GSI1PK = USER#<sub>`                                                                                | GSI1  |
-| US-02 | Create workspace and owner  | transaction: put `META` and `MEMBER#<sub>`, add 1 to `OWNED` while it is below 5                     | table |
-| US-02 | Read one workspace          | get `WS#<ws>` / `META`                                                                               | table |
-| US-02 | List members                | `PK = WS#<ws>`, `begins_with(SK, MEMBER#)`                                                           | table |
-| US-02 | List pending invites        | `GSI1PK = WS#<ws>`, `GSI1SK BETWEEN INVITE#<now+1> AND INVITE$` (unexpired only)                     | GSI1  |
-| US-02 | Accept invite               | get `INVITE#<tokenHash>`, then transaction                                                           | table |
-| US-02 | Revoke invite               | update `INVITE#<tokenHash>` while it is pending and belongs to `<ws>`                                | table |
-| US-03 | List templates and versions | `PK = WS#<ws>`, `begins_with(SK, TPL#)`                                                              | table |
-| US-04 | Save an immutable version   | put with `attribute_not_exists(PK)`                                                                  | table |
-| US-05 | Check pasted rows           | no stored data; rows are checked and returned                                                        | none  |
-| US-06 | Create class                | put `CLASS#<class>`                                                                                  | table |
-| US-06 | Claim the idempotency key   | put `IDEM#<key>` with `attribute_not_exists(PK)`                                                     | table |
-| US-06 | Issue certificates          | one transaction per row: `ROW#<n>` with `attribute_not_exists(PK)`, certificate, lookup, render task | table |
-| US-06 | Poll job                    | `PK = JOB#<job>`                                                                                     | table |
-| US-07 | Scan the QR code            | no database read; static files in S3                                                                 | none  |
-| US-08 | Check the signature         | no database read; the browser checks it                                                              | none  |
-| US-09 | Revoke by certificate ID    | get `CERT#<cert>`, then update `CLASS#<class>`                                                       | table |
-| US-10 | Delete a class              | `PK = CLASS#<class>`                                                                                 | table |
-| US-11 | Refuse another workspace    | membership read above, then the ownership check below                                                | table |
+| Story | Pattern                     | Key condition                                                                                         | Index |
+| ----- | --------------------------- | ----------------------------------------------------------------------------------------------------- | ----- |
+| US-01 | List my workspaces          | `GSI1PK = USER#<sub>`                                                                                 | GSI1  |
+| US-02 | Create workspace and owner  | transaction: put `META` and `MEMBER#<sub>`, add 1 to `OWNED` while it is below 5                      | table |
+| US-02 | Read one workspace          | get `WS#<ws>` / `META`                                                                                | table |
+| US-02 | List members                | `PK = WS#<ws>`, `begins_with(SK, MEMBER#)`                                                            | table |
+| US-02 | List pending invites        | `GSI1PK = WS#<ws>`, `GSI1SK BETWEEN INVITE#<now+1> AND INVITE$` (unexpired only)                      | GSI1  |
+| US-02 | Accept invite               | get `INVITE#<tokenHash>`, then transaction                                                            | table |
+| US-02 | Revoke invite               | update `INVITE#<tokenHash>` while it is pending and belongs to `<ws>`                                 | table |
+| US-03 | List templates and versions | `PK = WS#<ws>`, `begins_with(SK, TPL#)`                                                               | table |
+| US-04 | Save an immutable version   | put with `attribute_not_exists(PK)`                                                                   | table |
+| US-05 | Check pasted rows           | no stored data; rows are checked and returned                                                         | none  |
+| US-05 | Save, edit, remove students | put `CERT#<cert>` with status `pending`; update while pending; remove sets `removed` and erases names | table |
+| US-05 | List students               | `PK = CLASS#<class>`, `begins_with(SK, CERT#)`, `removed` left out                                    | table |
+| US-06 | Create class                | put `CLASS#<class>`                                                                                   | table |
+| US-06 | Claim the idempotency key   | put `IDEM#<key>` with `attribute_not_exists(PK)`                                                      | table |
+| US-06 | Issue certificates          | one transaction per row: `ROW#<n>` with `attribute_not_exists(PK)`, certificate, lookup, render task  | table |
+| US-06 | Poll job                    | `PK = JOB#<job>`                                                                                      | table |
+| US-07 | Scan the QR code            | no database read; static files in S3                                                                  | none  |
+| US-08 | Check the signature         | no database read; the browser checks it                                                               | none  |
+| US-09 | Revoke by certificate ID    | get `CERT#<cert>`, then update `CLASS#<class>`                                                        | table |
+| US-10 | Delete a class              | `PK = CLASS#<class>`                                                                                  | table |
+| US-11 | Refuse another workspace    | membership read above, then the ownership check below                                                 | table |
 
 **Ownership check:** membership of `<ws>` does not prove that an object belongs to `<ws>`. Every class route first gets `WS#<ws>` / `CLASS#<class>`; job and certificate routes compare the `ws` on the job or lookup item. A mismatch or a missing item returns 404.
 
@@ -61,6 +63,7 @@ No pattern needs a second index.
 | --------------------------- | ------------------------------------------------ | ----- |
 | Certificate item            | given and family name, Scratch link and username | child |
 | Class item                  | class name (may identify a child's group)        | child |
+| Class item                  | teacher name                                     | staff |
 | Files bucket                | PNG and class PDF with the printed name          | child |
 | Public bucket               | short display name ("Minh N."), Scratch embed    | child |
 | Membership and invite items | email                                            | staff |

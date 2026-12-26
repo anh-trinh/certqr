@@ -420,9 +420,14 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [name]
+              required:
+                [name, teacherName, issueDate, templateId, templateVersion]
               properties:
                 name: { type: string, minLength: 1, maxLength: 100 }
+                teacherName: { type: string, minLength: 1, maxLength: 100 }
+                issueDate: { type: string, format: date }
+                templateId: { type: string, maxLength: 64 }
+                templateVersion: { type: integer, minimum: 1 }
       responses:
         "201": { $ref: "#/components/responses/Created" }
         default: { $ref: "#/components/responses/Error" }
@@ -431,10 +436,65 @@ paths:
     parameters:
       - $ref: "#/components/parameters/WorkspaceId"
       - $ref: "#/components/parameters/ClassId"
+    get:
+      summary: Read one class
+      responses:
+        "200": { $ref: "#/components/responses/Object" }
+        default: { $ref: "#/components/responses/Error" }
     delete:
       summary: Delete a class and erase its personal data (owner only)
       responses:
         "202": { description: Erasure started }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/classes/{classId}/students:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ClassId"
+    get:
+      summary: List the students of a class (issuer or owner)
+      responses:
+        "200": { $ref: "#/components/responses/List" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: Save pasted students as pending (issuer or owner)
+      description: >-
+        Checked again on the server. The class may hold at most 60 students and
+        no Scratch project twice. Only the three fields of a row are kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rows]
+              properties:
+                rows: { $ref: "#/components/schemas/Rows" }
+      responses:
+        "201": { $ref: "#/components/responses/Created" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/classes/{classId}/students/{studentId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ClassId"
+      - { name: studentId, in: path, required: true, schema: { type: string } }
+    patch:
+      summary: Edit a pending student (issuer or owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Row"
+      responses:
+        "200": { $ref: "#/components/responses/Object" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Remove a pending student and erase the names (issuer or owner)
+      responses:
+        "204": { description: Removed }
         default: { $ref: "#/components/responses/Error" }
 
   /workspaces/{workspaceId}/classes/{classId}/row-checks:
@@ -543,22 +603,23 @@ components:
     Rows:
       type: array
       minItems: 1
-      maxItems: 50
+      maxItems: 60
       description: Estimate of a large class; bounds API load and calls to Scratch.
-      items:
-        type: object
-        additionalProperties: false
-        required: [givenName, familyName, scratchUrl]
-        properties:
-          givenName: { type: string, minLength: 1, maxLength: 50 }
-          familyName:
-            type: string
-            maxLength: 50
-            description: May be empty. The public page shows only its initial.
-          scratchUrl:
-            type: string
-            maxLength: 200
-            pattern: "^https://scratch\\.mit\\.edu/projects/[0-9]+/?$"
+      items: { $ref: "#/components/schemas/Row" }
+    Row:
+      type: object
+      additionalProperties: false
+      required: [givenName, familyName, scratchUrl]
+      properties:
+        givenName: { type: string, minLength: 1, maxLength: 60 }
+        familyName:
+          type: string
+          maxLength: 60
+          description: May be empty. The public page shows only its initial.
+        scratchUrl:
+          type: string
+          maxLength: 200
+          pattern: "^https://scratch\\.mit\\.edu/projects/[0-9]+/?$"
     Error:
       type: object
       required: [error]
