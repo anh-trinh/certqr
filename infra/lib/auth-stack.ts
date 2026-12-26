@@ -71,6 +71,8 @@ export class AuthStack extends Stack {
       },
       supportedIdentityProviders: [
         cognito.UserPoolClientIdentityProvider.GOOGLE,
+        // Synthetic accounts for the acceptance tests, never in production.
+        ...(isProd ? [] : [cognito.UserPoolClientIdentityProvider.COGNITO]),
       ],
     });
     // Cognito rejects a client that names a provider it does not have yet.
