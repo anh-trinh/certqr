@@ -472,7 +472,15 @@ paths:
               properties:
                 rows: { $ref: "#/components/schemas/Rows" }
       responses:
-        "201": { $ref: "#/components/responses/Created" }
+        "201":
+          description: Students saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [added]
+                properties:
+                  added: { type: integer, minimum: 1 }
         default: { $ref: "#/components/responses/Error" }
 
   /workspaces/{workspaceId}/classes/{classId}/students/{studentId}:
