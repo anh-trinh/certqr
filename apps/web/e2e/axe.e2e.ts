@@ -147,6 +147,62 @@ test("templates: failed", async ({ page }) => {
   await expectNoViolations(page);
 });
 
+const CLASS_REPLIES: Record<string, Reply> = {
+  "GET /api/workspaces/ws-1/classes": [
+    200,
+    {
+      items: [
+        {
+          id: "c-1",
+          name: "Scratch Basics",
+          teacherName: "Ms Kim",
+          issueDate: "2026-03-14",
+        },
+      ],
+    },
+  ],
+  "GET /api/workspaces/ws-1/templates": [
+    200,
+    { items: [{ id: "t-1", name: "Space", versions: [{ version: 1 }] }] },
+  ],
+  "GET /api/workspaces/ws-1/classes/c-1": [
+    200,
+    {
+      id: "c-1",
+      name: "Scratch Basics",
+      teacherName: "Ms Kim",
+      issueDate: "2026-03-14",
+    },
+  ],
+  "GET /api/workspaces/ws-1/classes/c-1/students": [200, { items: [] }],
+};
+
+test("classes: list, create form and its errors", async ({ page }) => {
+  await openWorkspace(page, CLASS_REPLIES);
+  await page.getByRole("link", { name: "Classes" }).click();
+  await expect(page.getByLabel("Course name")).toBeVisible();
+  await expectNoViolations(page);
+
+  await click(page, "Create class");
+  await shows(page, "Enter a course name.");
+  await expectNoViolations(page);
+});
+
+test("classes: paste, preview and line errors", async ({ page }) => {
+  await openWorkspace(page, CLASS_REPLIES);
+  await page.getByRole("link", { name: "Classes" }).click();
+  await page.getByRole("link", { name: "Scratch Basics" }).click();
+  const box = page.getByLabel("Students from your spreadsheet");
+  await box.fill(
+    "Mai\tTran\thttps://scratch.mit.edu/projects/1/\nBao\tPham\tnot-a-link",
+  );
+  await expect(page.getByText(/Line 2:/)).toBeVisible();
+  await expectNoViolations(page);
+
+  await click(page, "Save students");
+  await expect(box).toBeFocused();
+});
+
 const INVITE = "/invite#token=fake-invite-token";
 
 test("invite: ready, then accepted", async ({ page }) => {

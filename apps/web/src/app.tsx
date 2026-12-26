@@ -6,6 +6,8 @@ import type { SessionProps } from "./auth/page.tsx";
 import { SignInPage } from "./auth/sign-in-page.tsx";
 import { useUser } from "./auth/use-user.ts";
 import { signIn, signOut } from "./auth/user-manager.ts";
+import { ClassesPage } from "./classes/classes-page.tsx";
+import { ClassPage } from "./classes/class-page.tsx";
 import { InvitePage } from "./invites/invite-page.tsx";
 import { pendingInvite } from "./invites/pending-invite.ts";
 import { TemplatesPage } from "./templates/templates-page.tsx";
@@ -36,6 +38,23 @@ function TemplatesRoute(props: { api: Api; session: SessionProps }) {
   const { workspaceId = "" } = useParams();
   return (
     <TemplatesPage key={workspaceId} workspaceId={workspaceId} {...props} />
+  );
+}
+
+function ClassesRoute(props: { api: Api; session: SessionProps }) {
+  const { workspaceId = "" } = useParams();
+  return <ClassesPage key={workspaceId} workspaceId={workspaceId} {...props} />;
+}
+
+function ClassRoute(props: { api: Api; session: SessionProps }) {
+  const { workspaceId = "", classId = "" } = useParams();
+  return (
+    <ClassPage
+      key={`${workspaceId}/${classId}`}
+      workspaceId={workspaceId}
+      classId={classId}
+      {...props}
+    />
   );
 }
 
@@ -113,6 +132,18 @@ export function App({ manager, signInFailed }: AppProps) {
         path="/workspaces/:workspaceId/templates"
         element={guard((api) => (
           <TemplatesRoute api={api} session={session} />
+        ))}
+      />
+      <Route
+        path="/workspaces/:workspaceId/classes"
+        element={guard((api) => (
+          <ClassesRoute api={api} session={session} />
+        ))}
+      />
+      <Route
+        path="/workspaces/:workspaceId/classes/:classId"
+        element={guard((api) => (
+          <ClassRoute api={api} session={session} />
         ))}
       />
       <Route path="*" element={<Navigate to="/workspaces" replace />} />
