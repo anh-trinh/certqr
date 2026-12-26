@@ -126,6 +126,20 @@ for (const [what, template] of reaching) {
   });
 }
 
+// Refusing the navigation by abort swaps the page for an error page while it
+// is drawn, which made renders time out under load.
+test("draws the page, not an error page, after a refused meta refresh", async () => {
+  const body = "<body><h1>Well done</h1></body>";
+  const plain = await draw(`<!doctype html>${body}`);
+
+  const { bytes, blocked } = await draw(
+    `<!doctype html><meta http-equiv="refresh" content="0;${canary}/f">${body}`,
+  );
+
+  expect(blocked).toBe(1);
+  expect(bytes).toEqual(plain.bytes);
+});
+
 test("counts the metadata request it refused", async () => {
   const { blocked } = await draw(
     '<img src="http://169.254.169.254/latest/meta-data/">',

@@ -5,9 +5,12 @@ export const DOCUMENT = Uint8Array.of(2);
 
 type Listener = (request: unknown) => void;
 
+// A request for a page to navigate to, as a meta refresh makes.
+export const navigation = (url: string) => ({ url, isNavigation: true });
+
 // Stands in for Chromium: it records what it is asked and asks for `requests`.
 export function fakeBrowser(
-  requests: string[] = [],
+  requests: (string | ReturnType<typeof navigation>)[] = [],
   failure?: Error,
   hangs = false,
   closing?: "fails" | "hangs",
@@ -21,19 +24,29 @@ export function fakeBrowser(
       calls.push([name, ...args]);
       return result;
     };
+  const frame = {};
   const page = {
     setViewport: record("setViewport"),
     setJavaScriptEnabled: record("setJavaScriptEnabled"),
     setRequestInterception: record("setRequestInterception"),
     emulateMediaType: record("emulateMediaType"),
+    mainFrame: () => frame,
     on: (_: string, added: Listener) => void (listener = added),
     setContent: async (...args: unknown[]) => {
       calls.push(["setContent", ...args]);
       if (failure) throw failure;
       if (hangs) await new Promise(() => undefined);
-      for (const url of requests) {
+      for (const entry of requests) {
+        const { url, isNavigation } =
+          typeof entry === "string"
+            ? { url: entry, isNavigation: false }
+            : entry;
         listener({
           url: () => url,
+          isNavigationRequest: () => isNavigation,
+          frame: () => page.mainFrame(),
+          respond: async (answer: { status: number }) =>
+            void settled.push(`respond ${answer.status} ${url}`),
           continue: async () => void settled.push(`continue ${url}`),
           abort: async () => void settled.push(`abort ${url}`),
         });

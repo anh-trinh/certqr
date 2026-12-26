@@ -89,6 +89,12 @@ function withFonts(html: string, style: string): string {
   return `${doctype}${style}${html.slice(doctype.length)}`;
 }
 
+// Aborting a navigation (a meta refresh) swaps the page for an error page while
+// it is drawn. A 204 leaves the page where it is, and still gives nothing.
+function isMainFrameNavigation(request: HTTPRequest, page: Page): boolean {
+  return request.isNavigationRequest() && request.frame() === page.mainFrame();
+}
+
 // Scripts off and every address but data: refused, before any HTML loads.
 async function lockDown(page: Page, onBlocked: () => void): Promise<void> {
   await page.setJavaScriptEnabled(false);
@@ -98,7 +104,12 @@ async function lockDown(page: Page, onBlocked: () => void): Promise<void> {
     if (!isData) onBlocked();
     // It fails only for a page already closed. A request left open would
     // instead time out the load, which does surface.
-    void (isData ? request.continue() : request.abort()).catch(() => undefined);
+    const answer = isData
+      ? request.continue()
+      : isMainFrameNavigation(request, page)
+        ? request.respond({ status: 204 })
+        : request.abort();
+    void answer.catch(() => undefined);
   });
 }
 

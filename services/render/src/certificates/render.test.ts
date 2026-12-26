@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { DOCUMENT, fakeBrowser, IMAGE } from "./fake-browser.ts";
+import { DOCUMENT, fakeBrowser, IMAGE, navigation } from "./fake-browser.ts";
 import { render, safeArgs } from "./render.ts";
 
 const FONTS_DIR = fileURLToPath(new URL("../../fonts", import.meta.url));
@@ -49,6 +49,15 @@ describe("render", () => {
       "abort file:///etc/passwd",
       "abort https://example.test/a.css",
     ]);
+  });
+
+  test("answers a refused navigation with nothing, so the page stays", async () => {
+    const fake = fakeBrowser([navigation("https://example.test/next")]);
+
+    const { blocked } = await renderWith(fake);
+
+    expect(blocked).toBe(1);
+    expect(fake.settled).toEqual(["respond 204 https://example.test/next"]);
   });
 
   test("loads the filled template with every font inside it", async () => {
