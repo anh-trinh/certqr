@@ -17,6 +17,8 @@ const RULES = {
   "classes:list": ROLES,
   "classes:create": ISSUERS,
   "classes:delete": OWNER,
+  "students:list": ISSUERS,
+  "students:edit": ISSUERS,
   "rows:check": ISSUERS,
   "certificates:issue": ISSUERS,
   "certificates:list": ISSUERS,
