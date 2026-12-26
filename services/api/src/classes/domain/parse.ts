@@ -1,0 +1,81 @@
+export const MAX_ROWS = 60;
+export const MAX_NAME_LENGTH = 60;
+
+const SCRATCH_PROJECT = /^https:\/\/scratch\.mit\.edu\/projects\/(\d+)\/?$/;
+
+export interface StudentRow {
+  givenName: string;
+  familyName: string;
+  scratchUrl: string;
+}
+
+// An error names the line and the problem, never the text on the line, so it
+// is safe to log and to show next to the row.
+export interface PasteError {
+  line: number;
+  code:
+    | "missing-name"
+    | "name-too-long"
+    | "bad-link"
+    | "duplicate-project"
+    | "too-many-rows";
+}
+
+export interface PasteResult {
+  rows: StudentRow[];
+  errors: PasteError[];
+}
+
+type RowProblem = Exclude<PasteError["code"], "too-many-rows">;
+
+function cells(line: string): string[] {
+  const separator = line.includes("\t") ? "\t" : ",";
+  return line.split(separator).map((cell) => cell.normalize("NFC").trim());
+}
+
+function problemWith(
+  row: StudentRow,
+  projectId: string | undefined,
+  seen: ReadonlySet<string>,
+): RowProblem | undefined {
+  if (row.givenName === "") return "missing-name";
+  if (
+    row.givenName.length > MAX_NAME_LENGTH ||
+    row.familyName.length > MAX_NAME_LENGTH
+  ) {
+    return "name-too-long";
+  }
+  if (projectId === undefined) return "bad-link";
+  if (seen.has(projectId)) return "duplicate-project";
+  return undefined;
+}
+
+export function parsePaste(text: string): PasteResult {
+  const lines = text
+    .split(/\r?\n/)
+    .map((content, index) => ({ content, line: index + 1 }))
+    .filter(({ content }) => content.trim() !== "");
+
+  const extra = lines[MAX_ROWS];
+  if (extra) {
+    return { rows: [], errors: [{ line: extra.line, code: "too-many-rows" }] };
+  }
+
+  const rows: StudentRow[] = [];
+  const errors: PasteError[] = [];
+  const seen = new Set<string>();
+
+  for (const { content, line } of lines) {
+    const [givenName = "", familyName = "", scratchUrl = ""] = cells(content);
+    const row = { givenName, familyName, scratchUrl };
+    const projectId = SCRATCH_PROJECT.exec(scratchUrl)?.[1];
+    const code = problemWith(row, projectId, seen);
+    if (code) {
+      errors.push({ line, code });
+      continue;
+    }
+    seen.add(projectId as string);
+    rows.push(row);
+  }
+  return { rows, errors };
+}
