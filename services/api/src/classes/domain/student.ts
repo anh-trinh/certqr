@@ -14,20 +14,19 @@ function cell(value: unknown): string {
   return value.normalize("NFC").trim();
 }
 
-// Only these three fields are ever kept (APP 3).
+// Only these four fields are ever kept (APP 3).
 function rowOf(input: unknown): StudentRow {
   if (typeof input !== "object" || input === null) {
     throw new DomainError("invalid");
   }
-  const { givenName, familyName, scratchUrl, ...extra } = input as Record<
-    string,
-    unknown
-  >;
+  const { givenName, familyName, scratchUrl, projectTitle, ...extra } =
+    input as Record<string, unknown>;
   if (Object.keys(extra).length > 0) throw new DomainError("invalid");
   return {
     givenName: cell(givenName),
     familyName: cell(familyName),
     scratchUrl: cell(scratchUrl),
+    projectTitle: cell(projectTitle),
   };
 }
 

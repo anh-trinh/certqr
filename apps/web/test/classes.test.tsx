@@ -81,7 +81,9 @@ describe("class page", () => {
     });
     await show(CLASS_PATH);
 
-    await paste(`Thắng\tNguyễn Đức\t${link(1)}\r\nMai\tTran\t${link(2)}`);
+    await paste(
+      `Thắng\tNguyễn Đức\t${link(1)}\tCat Game\r\nMai\tTran\t${link(2)}\tCat Game`,
+    );
     const preview = screen.getByRole("table", { name: /Preview: 2 students/ });
     expect(within(preview).getByText("Nguyễn Đức")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save students" }));
@@ -89,27 +91,89 @@ describe("class page", () => {
     expect(await screen.findByText("Saved 2 students.")).toBeTruthy();
     expect(JSON.parse(String(posted(fetch)[0]?.[1]?.body))).toEqual({
       rows: [
-        { givenName: "Thắng", familyName: "Nguyễn Đức", scratchUrl: link(1) },
-        { givenName: "Mai", familyName: "Tran", scratchUrl: link(2) },
+        {
+          givenName: "Thắng",
+          familyName: "Nguyễn Đức",
+          scratchUrl: link(1),
+          projectTitle: "Cat Game",
+        },
+        {
+          givenName: "Mai",
+          familyName: "Tran",
+          scratchUrl: link(2),
+          projectTitle: "Cat Game",
+        },
       ],
     });
   });
 
-  test("shows a bad line by number, tied to the box, and saves nothing", async () => {
-    const fetch = classRoutes("owner");
+  test("shows a bad line by number, saves the rest and keeps the bad line", async () => {
+    const fetch = classRoutes("owner", {
+      "POST /api/workspaces/ws-1/classes/c-1/students": [201, { added: 2 }],
+    });
     await show(CLASS_PATH);
 
-    await paste(`Mai,Tran,${link(1)}\nLinh,Le,${link(2)}\nBao,Pham,not-a-link`);
-    fireEvent.click(screen.getByRole("button", { name: "Save students" }));
-
-    const box = screen.getByLabelText("Students from your spreadsheet");
-    const problem = screen.getByText(/Line 3: the Scratch link must look like/);
+    const bad = "Bao,Pham,not-a-link,Dog Maze";
+    await paste(
+      `Mai,Tran,${link(1)},Cat Game\n${bad}\nLinh,Le,${link(2)},Cat Game`,
+    );
+    const box = screen.getByLabelText<HTMLTextAreaElement>(
+      "Students from your spreadsheet",
+    );
+    const problem = screen.getByText(/Line 2: the Scratch link must look like/);
     const ids = (box.getAttribute("aria-describedby") ?? "").split(" ");
     expect(
       ids.some((id) => document.getElementById(id)?.contains(problem)),
     ).toBe(true);
     expect(box.getAttribute("aria-invalid")).toBe("true");
-    expect(document.activeElement).toBe(box);
+    fireEvent.click(screen.getByRole("button", { name: "Save students" }));
+
+    expect(
+      await screen.findByText(/^Saved 2 students\. 1 line was not saved/),
+    ).toBeTruthy();
+    expect(box.value).toBe(bad);
+    const body = JSON.parse(String(posted(fetch)[0]?.[1]?.body)) as {
+      rows: { givenName: string }[];
+    };
+    expect(body.rows.map(({ givenName }) => givenName)).toEqual([
+      "Mai",
+      "Linh",
+    ]);
+  });
+
+  test("says the class is too full even while another line has an error", async () => {
+    const saved = [901, 902].map((n) => ({
+      id: `s-${String(n)}`,
+      givenName: "Linh",
+      familyName: "Le",
+      scratchUrl: link(n),
+      projectTitle: "Cat Game",
+    }));
+    classRoutes("owner", {
+      "GET /api/workspaces/ws-1/classes/c-1/students": [200, { items: saved }],
+    });
+    await show(CLASS_PATH);
+
+    const lines = Array.from(
+      { length: 59 },
+      (_, i) => `Mai,Tran,${link(i + 1)},Cat Game`,
+    );
+    await paste([...lines, "Bao,Pham,not-a-link,Dog Maze"].join("\n"));
+
+    expect(screen.getByText(/so 58 more fit\. Remove 1 lines?\./)).toBeTruthy();
+    expect(screen.getByText(/Line 60:/)).toBeTruthy();
+  });
+
+  test("sends nothing and returns to the box when every line is bad", async () => {
+    const fetch = classRoutes("owner");
+    await show(CLASS_PATH);
+
+    await paste("Bao,Pham,not-a-link,Dog Maze");
+    fireEvent.click(screen.getByRole("button", { name: "Save students" }));
+
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("Students from your spreadsheet"),
+    );
     expect(posted(fetch)).toHaveLength(0);
   });
 
@@ -119,12 +183,12 @@ describe("class page", () => {
     });
     await show(CLASS_PATH);
 
-    await paste(`Mai,Tran,${link(1)}`);
+    await paste(`Mai,Tran,${link(1)},Cat Game`);
     fireEvent.click(screen.getByRole("button", { name: "Save students" }));
 
     expect(
       await screen.findByText(
-        "Not saved. Check every line, and that this class has room.",
+        "Not saved. Check every line, that no project is in this class already, and that this class has room.",
       ),
     ).toBeTruthy();
   });
@@ -134,7 +198,7 @@ describe("class page", () => {
       "POST /api/workspaces/ws-1/classes/c-1/students": [201, { added: 1 }],
     });
     await show(CLASS_PATH);
-    await paste(`Mai,Tran,${link(1)}`);
+    await paste(`Mai,Tran,${link(1)},Cat Game`);
     expect(await screen.findByText(/Up to 60 more students/)).toBeTruthy();
 
     // The reload after the save gets no answer.
@@ -147,7 +211,7 @@ describe("class page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save students" }));
 
     expect(await screen.findByText("Saved 1 student.")).toBeTruthy();
-    await paste(`Linh,Le,${link(2)}`);
+    await paste(`Linh,Le,${link(2)},Cat Game`);
     expect(screen.getByText(/Up to 59 more students/)).toBeTruthy();
   });
 
