@@ -54,7 +54,11 @@ export function StudentsSection({ api, path }: { api: Api; path: string }) {
           api={api}
           path={path}
           saved={count.current}
-          onSaved={retry}
+          onSaved={(added) => {
+            // The count stays right if the reload below fails.
+            count.current = (count.current ?? 0) + added;
+            retry();
+          }}
         />
       )}
     </>

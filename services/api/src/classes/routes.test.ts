@@ -13,6 +13,7 @@ import { classRoutes } from "./routes.ts";
 const WORKSPACE = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
 const TEMPLATE = "33333333-3333-4333-8333-333333333333";
+const OTHER_TEMPLATE = "77777777-7777-4777-8777-777777777777";
 const CLASS = "44444444-4444-4444-8444-444444444444";
 const STUDENT = "55555555-5555-4555-8555-555555555555";
 const ROOT = "/api/workspaces/{workspaceId}/classes";
@@ -73,7 +74,12 @@ function inMemory() {
     updateStudent: (classId, studentId, row) => {
       const all = students.get(classId) ?? [];
       const at = all.findIndex((s) => s.id === studentId);
-      if (at < 0) return Promise.reject(new DomainError("not-found"));
+      if (at < 0 || all[at]?.status === "removed") {
+        return Promise.reject(new DomainError("not-found"));
+      }
+      if (all[at]?.status !== "pending") {
+        return Promise.reject(new DomainError("conflict"));
+      }
       students.set(
         classId,
         all.map((s, i) => (i === at ? { ...s, ...row } : s)),
@@ -82,8 +88,12 @@ function inMemory() {
     },
     removeStudent: (classId, studentId) => {
       const all = students.get(classId) ?? [];
-      if (!all.some((s) => s.id === studentId)) {
+      const found = all.find((s) => s.id === studentId);
+      if (!found || found.status === "removed") {
         return Promise.reject(new DomainError("not-found"));
+      }
+      if (found.status !== "pending") {
+        return Promise.reject(new DomainError("conflict"));
       }
       students.set(
         classId,
@@ -118,9 +128,12 @@ function setup(role: Role = "issuer") {
   const routes = classRoutes({
     classes: store.repository,
     templates: {
+      // Two templates, one in each workspace, so a mix-up is told apart.
       find: (workspaceId, templateId, version) =>
         Promise.resolve(
-          workspaceId === WORKSPACE && templateId === TEMPLATE && version === 1
+          version === 1 &&
+            ((workspaceId === WORKSPACE && templateId === TEMPLATE) ||
+              (workspaceId === OTHER && templateId === OTHER_TEMPLATE))
             ? ({} as never)
             : undefined,
         ),
@@ -217,6 +230,17 @@ describe("classes", () => {
 
     expect(result.status).toBe(200);
     expect(result.body).toEqual({ items: [{ id: CLASS, ...NEW_CLASS }] });
+  });
+
+  test("refuses a template that belongs to another workspace", async () => {
+    const { call, classes } = setup();
+
+    const result = await call(CREATE, {
+      input: { ...NEW_CLASS, templateId: OTHER_TEMPLATE },
+    });
+
+    expect(result.status).toBe(400);
+    expect(classes).toHaveLength(0);
   });
 
   test("a class of another workspace is not found", async () => {
@@ -321,6 +345,80 @@ describe("students", () => {
     expect((await call(LIST_STUDENTS)).body).toMatchObject({
       items: [{ givenName: "Mai" }],
     });
+  });
+
+  test("refuses the same project twice in one paste", async () => {
+    const { call, students } = await withClass();
+
+    const result = await call(ADD, {
+      input: {
+        rows: [ROWS[0], { ...ROWS[1], scratchUrl: ROWS[0]?.scratchUrl }],
+      },
+    });
+
+    expect(result.status).toBe(400);
+    expect(students.size).toBe(0);
+  });
+
+  test.each([
+    ["add", ADD, { rows: ROWS }],
+    ["edit", EDIT, ROWS[0]],
+    ["remove", REMOVE, undefined],
+  ])(
+    "%s on a class of another workspace is not found",
+    async (_n, route, input) => {
+      const { call, classes, students } = setup();
+      classes.push({
+        ...NEW_CLASS,
+        id: CLASS,
+        workspaceId: OTHER,
+        createdAt: CREATED_AT,
+      });
+
+      const result = await call(route, { input });
+
+      expect(result.status).toBe(404);
+      expect(students.size).toBe(0);
+    },
+  );
+
+  test("keeps a student's own project when other fields change", async () => {
+    const { call } = await withClass();
+    await call(ADD, { input: { rows: ROWS } });
+
+    const same = await call(EDIT, {
+      studentId: CLASS,
+      input: { ...ROWS[0], familyName: "Nguyễn" },
+    });
+    const taken = await call(EDIT, {
+      studentId: CLASS,
+      input: { ...ROWS[0], scratchUrl: ROWS[1]?.scratchUrl },
+    });
+
+    expect(same.status).toBe(200);
+    expect(taken.status).toBe(400);
+  });
+
+  test("an issued student cannot be edited or removed", async () => {
+    const { call, students } = await withClass();
+    students.set(CLASS, [{ id: STUDENT, ...ROWS[0]!, status: "issued" }]);
+
+    expect((await call(EDIT, { input: ROWS[0] })).status).toBe(409);
+    expect((await call(REMOVE)).status).toBe(409);
+  });
+
+  test("an unknown or removed student is not found", async () => {
+    const { call } = await withClass();
+    await call(ADD, { input: { rows: ROWS } });
+    await call(REMOVE, { studentId: CLASS });
+
+    expect(
+      (await call(EDIT, { studentId: CLASS, input: ROWS[0] })).status,
+    ).toBe(404);
+    expect((await call(REMOVE, { studentId: CLASS })).status).toBe(404);
+    expect(
+      (await call(EDIT, { studentId: "../x", input: ROWS[0] })).status,
+    ).toBe(404);
   });
 
   test("logs counts and IDs but never a name or a link", async () => {

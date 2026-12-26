@@ -1,9 +1,9 @@
 import { DomainError } from "../../shared/domain/errors.ts";
+import { lengthOf, REORDERS_OR_BREAKS } from "./characters.ts";
 
 const MAX_TEXT_LENGTH = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const REORDERS_OR_BREAKS = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u;
 
 export interface NewClass {
   name: string;
@@ -24,7 +24,7 @@ function label(value: unknown): string {
   const text = value.normalize("NFC").trim();
   if (
     text === "" ||
-    [...text].length > MAX_TEXT_LENGTH ||
+    lengthOf(text) > MAX_TEXT_LENGTH ||
     REORDERS_OR_BREAKS.test(text)
   ) {
     throw new DomainError("invalid");

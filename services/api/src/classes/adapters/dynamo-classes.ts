@@ -184,10 +184,14 @@ export function dynamoClasses(
           }),
         );
       } catch (error) {
-        if (error instanceof TransactionCanceledException) {
-          throw new DomainError("conflict");
-        }
-        throw error;
+        // Throttling and busy items cancel a transaction too; only a student
+        // that exists already is a conflict, the rest is a failure to log.
+        const repeated =
+          error instanceof TransactionCanceledException &&
+          error.CancellationReasons?.some(
+            (reason) => reason.Code === "ConditionalCheckFailed",
+          );
+        throw repeated ? new DomainError("conflict") : error;
       }
     },
     updateStudent: (classId, studentId, row) =>

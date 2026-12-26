@@ -1,3 +1,5 @@
+import { lengthOf, REORDERS_OR_BREAKS } from "./characters.ts";
+
 export const MAX_ROWS = 60;
 export const MAX_NAME_LENGTH = 60;
 
@@ -16,6 +18,7 @@ export interface PasteError {
   code:
     | "missing-name"
     | "name-too-long"
+    | "bad-characters"
     | "bad-link"
     | "duplicate-project"
     | "too-many-rows";
@@ -43,10 +46,11 @@ export function rowProblem(
   seen: ReadonlySet<string>,
 ): RowProblem | undefined {
   if (row.givenName === "") return "missing-name";
-  if (
-    row.givenName.length > MAX_NAME_LENGTH ||
-    row.familyName.length > MAX_NAME_LENGTH
-  ) {
+  const names = [row.givenName, row.familyName];
+  if (names.some((name) => REORDERS_OR_BREAKS.test(name))) {
+    return "bad-characters";
+  }
+  if (names.some((name) => lengthOf(name) > MAX_NAME_LENGTH)) {
     return "name-too-long";
   }
   const projectId = projectIdOf(row.scratchUrl);

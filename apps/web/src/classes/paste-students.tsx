@@ -16,6 +16,7 @@ const MAX_PASTE_LENGTH = 20_000;
 
 const PROBLEMS: Record<PasteError["code"], string> = {
   "missing-name": "the first name is missing.",
+  "bad-characters": "a name has a hidden or control character. Retype it.",
   "name-too-long": `a name is longer than ${String(MAX_NAME_LENGTH)} characters.`,
   "bad-link":
     "the Scratch link must look like https://scratch.mit.edu/projects/123456.",
@@ -65,8 +66,11 @@ function Preview({ rows }: { rows: StudentRow[] }) {
 }
 
 function refusal(status: number): string {
-  return status === 400 || status === 409
-    ? "Not saved. A Scratch project may already be in this class."
+  if (status === 409) {
+    return "Not saved. A Scratch project may already be in this class.";
+  }
+  return status === 400
+    ? "Not saved. Check every line, and that this class has room."
     : SOMETHING_WRONG;
 }
 
@@ -74,7 +78,7 @@ interface PasteStudentsProps {
   api: Api;
   path: string;
   saved: number;
-  onSaved: () => void;
+  onSaved: (added: number) => void;
 }
 
 export function PasteStudents({
@@ -117,7 +121,7 @@ export function PasteStudents({
       setMessage(
         `Saved ${String(rows.length)} ${rows.length === 1 ? "student" : "students"}.`,
       );
-      onSaved();
+      onSaved(rows.length);
     } else {
       setFailed(true);
       setMessage(refusal(status));

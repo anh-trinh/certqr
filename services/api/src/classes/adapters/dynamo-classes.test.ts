@@ -54,13 +54,58 @@ describe("addStudents", () => {
     });
   });
 
-  test("turns a cancelled transaction into a conflict", async () => {
-    const { repository } = setup(
-      new TransactionCanceledException({ message: "x", $metadata: {} }),
-    );
+  const cancelled = (...codes: string[]) =>
+    new TransactionCanceledException({
+      message: "x",
+      $metadata: {},
+      CancellationReasons: codes.map((code) => ({ Code: code })),
+    });
+  const addOne = (repository: ReturnType<typeof setup>["repository"]) =>
+    repository.addStudents("c1", [{ ...ROW, id: "s1", status: "pending" }]);
+
+  test("turns an ID that exists already into a conflict", async () => {
+    const { repository } = setup(cancelled("None", "ConditionalCheckFailed"));
+    await expect(addOne(repository)).rejects.toMatchObject({
+      kind: "conflict",
+    });
+  });
+
+  test.each(["ThrottlingError", "TransactionConflict"])(
+    "does not call %s a conflict",
+    async (code) => {
+      const failure = cancelled(code);
+      const { repository } = setup(failure);
+      await expect(addOne(repository)).rejects.toBe(failure);
+    },
+  );
+});
+
+describe("updateStudent", () => {
+  test("sets the three fields while the student is pending", async () => {
+    const { repository, sent } = setup();
+
+    await repository.updateStudent("c1", "s1", ROW);
+
+    expect(sent[0]).toBeInstanceOf(UpdateItemCommand);
+    expect(sent[0]?.input).toMatchObject({
+      Key: { PK: { S: "CLASS#c1" }, SK: { S: "CERT#s1" } },
+      UpdateExpression:
+        "SET givenName = :given, familyName = :family, scratchUrl = :url",
+      ConditionExpression: "attribute_exists(PK) AND #status = :pending",
+      ExpressionAttributeValues: {
+        ":pending": { S: "pending" },
+        ":given": { S: "Mai" },
+        ":family": { S: "Tran" },
+        ":url": { S: "u" },
+      },
+    });
+  });
+
+  test("says not-found when nothing is there", async () => {
+    const { repository } = setup(failedCondition(), {});
     await expect(
-      repository.addStudents("c1", [{ ...ROW, id: "s1", status: "pending" }]),
-    ).rejects.toMatchObject({ kind: "conflict" });
+      repository.updateStudent("c1", "s1", ROW),
+    ).rejects.toMatchObject({ kind: "not-found" });
   });
 });
 
@@ -106,6 +151,20 @@ describe("removeStudent", () => {
     });
     expect(sent[1]).toBeInstanceOf(GetItemCommand);
   });
+
+  test.each(["updateStudent", "removeStudent"] as const)(
+    "%s treats a removed student as not-found, not a conflict",
+    async (method) => {
+      const { repository } = setup(failedCondition(), {
+        Item: { status: { S: "removed" } },
+      });
+      const run =
+        method === "updateStudent"
+          ? repository.updateStudent("c1", "s1", ROW)
+          : repository.removeStudent("c1", "s1");
+      await expect(run).rejects.toMatchObject({ kind: "not-found" });
+    },
+  );
 
   test("says conflict when the certificate is already issued", async () => {
     const { repository } = setup(failedCondition(), {

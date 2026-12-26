@@ -113,6 +113,44 @@ describe("class page", () => {
     expect(posted(fetch)).toHaveLength(0);
   });
 
+  test("a refused save says to check the lines, not that a project repeats", async () => {
+    classRoutes("issuer", {
+      "POST /api/workspaces/ws-1/classes/c-1/students": [400],
+    });
+    await show(CLASS_PATH);
+
+    await paste(`Mai,Tran,${link(1)}`);
+    fireEvent.click(screen.getByRole("button", { name: "Save students" }));
+
+    expect(
+      await screen.findByText(
+        "Not saved. Check every line, and that this class has room.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("keeps the room count right when the list will not reload after a save", async () => {
+    const fetch = classRoutes("issuer", {
+      "POST /api/workspaces/ws-1/classes/c-1/students": [201, { added: 1 }],
+    });
+    await show(CLASS_PATH);
+    await paste(`Mai,Tran,${link(1)}`);
+    expect(await screen.findByText(/Up to 60 more students/)).toBeTruthy();
+
+    // The reload after the save gets no answer.
+    const answer = fetch.getMockImplementation()!;
+    fetch.mockImplementation((url, init) =>
+      url.endsWith("/students") && !init?.method
+        ? Promise.reject(new TypeError("offline"))
+        : answer(url, init),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save students" }));
+
+    expect(await screen.findByText("Saved 1 student.")).toBeTruthy();
+    await paste(`Linh,Le,${link(2)}`);
+    expect(screen.getByText(/Up to 59 more students/)).toBeTruthy();
+  });
+
   test("a viewer is told why there are no students and none are asked for", async () => {
     const fetch = classRoutes("viewer");
     await show(CLASS_PATH);

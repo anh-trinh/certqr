@@ -56,6 +56,27 @@ describe("parsePaste", () => {
     ]);
   });
 
+  test.each([
+    ["a right-to-left override", "Mai\u202E"],
+    ["a control character", "Mai\u0007"],
+    ["a line separator", "Mai\u2028x"],
+  ])("flags %s in a name", (_label, name) => {
+    expect(parsePaste(`${name},Tran,${link(1)}`).errors).toEqual([
+      { line: 1, code: "bad-characters" },
+    ]);
+    expect(parsePaste(`Mai,${name},${link(1)}`).errors).toEqual([
+      { line: 1, code: "bad-characters" },
+    ]);
+  });
+
+  test("counts a name in characters, so emoji are not double", () => {
+    const sixty = "😀".repeat(MAX_NAME_LENGTH);
+    expect(parsePaste(`${sixty},,${link(1)}`).errors).toEqual([]);
+    expect(parsePaste(`${sixty}😀,,${link(1)}`).errors).toEqual([
+      { line: 1, code: "name-too-long" },
+    ]);
+  });
+
   test("counts name length after NFC, not before", () => {
     const decomposed = "ế".repeat(MAX_NAME_LENGTH).normalize("NFD");
     expect(parsePaste(`${decomposed},,${link(1)}`).errors).toEqual([]);
