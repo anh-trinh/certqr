@@ -6,11 +6,12 @@ const row = (n: number) => ({
   givenName: "Mai",
   familyName: "Tran",
   scratchUrl: `https://scratch.mit.edu/projects/${String(n)}/`,
+  projectTitle: "Cat Game",
 });
 const invalid = expect.objectContaining({ kind: "invalid" });
 
 describe("parseNewStudents", () => {
-  test("keeps the three fields, trimmed and in NFC", () => {
+  test("keeps the four fields, trimmed and in NFC", () => {
     const [kept] = parseNewStudents(
       {
         rows: [
@@ -18,6 +19,7 @@ describe("parseNewStudents", () => {
             givenName: " Thắng ".normalize("NFD"),
             familyName: "Nguyễn Đức",
             scratchUrl: row(1).scratchUrl,
+            projectTitle: " Mèo ".normalize("NFD"),
           },
         ],
       },
@@ -27,6 +29,7 @@ describe("parseNewStudents", () => {
       givenName: "Thắng".normalize("NFC"),
       familyName: "Nguyễn Đức",
       scratchUrl: row(1).scratchUrl,
+      projectTitle: "Mèo".normalize("NFC"),
     });
   });
 
@@ -37,6 +40,7 @@ describe("parseNewStudents", () => {
     ["an extra column", { rows: [{ ...row(1), dateOfBirth: "2015-01-01" }] }],
     ["a bad link", { rows: [{ ...row(1), scratchUrl: "nope" }] }],
     ["a missing name", { rows: [{ ...row(1), givenName: " " }] }],
+    ["a missing title", { rows: [{ ...row(1), projectTitle: "" }] }],
     ["a repeat inside the request", { rows: [row(1), row(1)] }],
     ["a cell that is not text", { rows: [{ ...row(1), givenName: 5 }] }],
   ])("refuses %s", (_label, input) => {

@@ -47,6 +47,8 @@ function toStudent(item: Item): Student {
     givenName: text(item, "givenName"),
     familyName: text(item, "familyName"),
     scratchUrl: text(item, "scratchUrl"),
+    // Students saved before titles were kept have none.
+    projectTitle: item["projectTitle"]?.S ?? "",
     status,
   };
 }
@@ -162,7 +164,10 @@ export function dynamoClasses(
           ":sk": { S: "CERT#" },
         },
       });
-      return items.map(toStudent).filter(({ status }) => status !== "removed");
+      // Filter first: a removed student has no name left to read.
+      return items
+        .filter((item) => item["status"]?.S !== "removed")
+        .map(toStudent);
     },
     async addStudents(classId, students) {
       try {
@@ -177,6 +182,7 @@ export function dynamoClasses(
                   givenName: { S: student.givenName },
                   familyName: { S: student.familyName },
                   scratchUrl: { S: student.scratchUrl },
+                  projectTitle: { S: student.projectTitle },
                   status: { S: student.status },
                 },
               },
@@ -198,18 +204,19 @@ export function dynamoClasses(
       updatePending(
         classId,
         studentId,
-        "SET givenName = :given, familyName = :family, scratchUrl = :url",
+        "SET givenName = :given, familyName = :family, scratchUrl = :url, projectTitle = :title",
         {
           ":given": { S: row.givenName },
           ":family": { S: row.familyName },
           ":url": { S: row.scratchUrl },
+          ":title": { S: row.projectTitle },
         },
       ),
     removeStudent: (classId, studentId) =>
       updatePending(
         classId,
         studentId,
-        "SET #status = :removed REMOVE givenName, familyName, scratchUrl",
+        "SET #status = :removed REMOVE givenName, familyName, scratchUrl, projectTitle",
         { ":removed": { S: "removed" } },
       ),
   };

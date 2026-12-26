@@ -12,7 +12,7 @@ One DynamoDB table, `certqr-<environment>-main`, with keys `PK` and `SK` and one
 | Invite             | `INVITE#<tokenHash>` | `META`            | `WS#<ws>`    | `INVITE#<expiresAt>#<hash>` | workspaceId, email, role, expiresAt (epoch seconds, TTL), usedAt, revokedAt                                                        |
 | Template version   | `WS#<ws>`            | `TPL#<tpl>#V#<n>` |              |                             | S3 key, content hash, name, createdAt; `<n>` is zero padded to six digits                                                          |
 | Class              | `WS#<ws>`            | `CLASS#<class>`   |              |                             | class name, teacher name, issue date, template ID and version, status (`active`, `deleting`), consent flag, who consented and when |
-| Certificate        | `CLASS#<class>`      | `CERT#<cert>`     |              |                             | given name, family name, Scratch link and username, status (`pending`, `issued`, `revoked`, `removed`), issuedAt, hash             |
+| Certificate        | `CLASS#<class>`      | `CERT#<cert>`     |              |                             | given name, family name, Scratch link, project title, status (`pending`, `issued`, `revoked`, `removed`), issuedAt, hash           |
 | Certificate lookup | `CERT#<cert>`        | `META`            |              |                             | ws, class                                                                                                                          |
 | Issue job          | `JOB#<job>`          | `META`            |              |                             | ws, class, total, createdAt (TTL)                                                                                                  |
 | Idempotency key    | `WS#<ws>`            | `IDEM#<key>`      |              |                             | job ID, request hash, expiresAt (TTL)                                                                                              |
@@ -59,14 +59,14 @@ No pattern needs a second index.
 
 ## Personal data
 
-| Where                       | Attributes                                       | Whose |
-| --------------------------- | ------------------------------------------------ | ----- |
-| Certificate item            | given and family name, Scratch link and username | child |
-| Class item                  | class name (may identify a child's group)        | child |
-| Class item                  | teacher name                                     | staff |
-| Files bucket                | PNG and class PDF with the printed name          | child |
-| Public bucket               | short display name ("Minh N."), Scratch embed    | child |
-| Membership and invite items | email                                            | staff |
+| Where                       | Attributes                                         | Whose |
+| --------------------------- | -------------------------------------------------- | ----- |
+| Certificate item            | given and family name, Scratch link, project title | child |
+| Class item                  | class name (may identify a child's group)          | child |
+| Class item                  | teacher name                                       | staff |
+| Files bucket                | PNG and class PDF with the printed name            | child |
+| Public bucket               | short display name ("Minh N."), Scratch embed      | child |
+| Membership and invite items | email                                              | staff |
 
 The signed certificate JSON in the public bucket holds only the short display name, never the full name. Queue messages, job items, logs and the audit ledger hold IDs and hashes only.
 
@@ -75,7 +75,7 @@ The signed certificate JSON in the public bucket holds only the short display na
 Deleting class `<class>` removes, within 24 hours:
 
 1. First, set the class item to `deleting`. Issuing for it is refused from then on.
-2. Every `CLASS#<class>` / `CERT#*` item: delete both names, Scratch link and username; keep ID, hash and status `removed`.
+2. Every `CLASS#<class>` / `CERT#*` item: delete both names, Scratch link and project title; keep ID, hash and status `removed`.
 3. Every PNG and the class PDF in the files bucket.
 4. In the public bucket, the certificate JSON and signature; the landing page is replaced with "Removed" and the status file set to `removed`.
 5. Noncurrent S3 versions, which a lifecycle rule expires after 1 day.

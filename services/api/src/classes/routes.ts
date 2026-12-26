@@ -47,11 +47,12 @@ function classView({
   return { id, name, teacherName, issueDate, templateId, templateVersion };
 }
 
-function studentView({ id, givenName, familyName, scratchUrl }: Student) {
-  return { id, givenName, familyName, scratchUrl };
+function studentView(student: Student) {
+  const { id, givenName, familyName, scratchUrl, projectTitle } = student;
+  return { id, givenName, familyName, scratchUrl, projectTitle };
 }
 
-// Logs carry counts and IDs, never a name or a link (APP 3).
+// Logs carry counts and IDs, never a name, a link or a title (APP 3).
 export function classRoutes({
   classes,
   templates,

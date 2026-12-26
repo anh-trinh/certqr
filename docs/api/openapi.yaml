@@ -612,12 +612,12 @@ components:
       type: array
       minItems: 1
       maxItems: 60
-      description: Estimate of a large class; bounds API load and calls to Scratch.
+      description: Estimate of a large class; bounds API and render load.
       items: { $ref: "#/components/schemas/Row" }
     Row:
       type: object
       additionalProperties: false
-      required: [givenName, familyName, scratchUrl]
+      required: [givenName, familyName, scratchUrl, projectTitle]
       properties:
         givenName: { type: string, minLength: 1, maxLength: 60 }
         familyName:
@@ -628,6 +628,11 @@ components:
           type: string
           maxLength: 200
           pattern: "^https://scratch\\.mit\\.edu/projects/[0-9]+/?$"
+        projectTitle:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Typed by the teacher; never read from Scratch.
     Error:
       type: object
       required: [error]
