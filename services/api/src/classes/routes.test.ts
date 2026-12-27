@@ -92,7 +92,43 @@ function inMemory() {
       }
       students.set(
         classId,
-        all.map((s, i) => (i === at ? { ...s, ...row } : s)),
+        all.map((s, i) => {
+          if (i !== at) return s;
+          const { confirmation, ...rest } = s;
+          const same =
+            s.scratchUrl === row.scratchUrl &&
+            s.projectTitle === row.projectTitle;
+          return { ...rest, ...row, ...(same && { confirmation }) };
+        }),
+      );
+      return Promise.resolve();
+    },
+    confirmStudent: (classId, studentId, seen, confirmation) => {
+      const all = students.get(classId) ?? [];
+      const found = all.find((s) => s.id === studentId);
+      if (!found) return Promise.reject(new DomainError("not-found"));
+      if (
+        found.status !== "pending" ||
+        found.scratchUrl !== seen.scratchUrl ||
+        found.projectTitle !== seen.projectTitle
+      ) {
+        return Promise.reject(new DomainError("conflict"));
+      }
+      students.set(
+        classId,
+        all.map((s) => (s === found ? { ...s, confirmation } : s)),
+      );
+      return Promise.resolve();
+    },
+    unconfirmStudent: (classId, studentId) => {
+      students.set(
+        classId,
+        (students.get(classId) ?? []).map((s) => {
+          if (s.id !== studentId) return s;
+          const rest = { ...s };
+          delete rest.confirmation;
+          return rest;
+        }),
       );
       return Promise.resolve();
     },
@@ -430,6 +466,88 @@ describe("students", () => {
     expect(
       (await call(EDIT, { studentId: "../x", input: ROWS[0] })).status,
     ).toBe(404);
+  });
+
+  const CONFIRM = `PUT ${STUDENTS}/{studentId}/confirmation`;
+  const UNCONFIRM = `DELETE ${STUDENTS}/{studentId}/confirmation`;
+  const SEEN = { scratchUrl: link(1), projectTitle: "Cat Game" };
+  const first = { studentId: CLASS, input: SEEN };
+
+  test("records who confirmed a project and when, until it is taken back", async () => {
+    const { call } = await withClass();
+    await call(ADD, { input: { rows: ROWS } });
+
+    expect((await call(CONFIRM, first)).status).toBe(204);
+    expect((await call(LIST_STUDENTS)).body).toMatchObject({
+      items: [{ confirmation: { by: "sub-kim", at: CREATED_AT } }, {}],
+    });
+
+    expect((await call(UNCONFIRM, { studentId: CLASS })).status).toBe(204);
+    expect(JSON.stringify((await call(LIST_STUDENTS)).body)).not.toContain(
+      "confirmation",
+    );
+  });
+
+  test.each([
+    ["link", { scratchUrl: link(3) }],
+    ["title", { projectTitle: "Cat Game 2" }],
+  ])("a new %s needs a new confirmation", async (_name, change) => {
+    const { call } = await withClass();
+    await call(ADD, { input: { rows: ROWS } });
+    await call(CONFIRM, first);
+
+    await call(EDIT, { studentId: CLASS, input: { ...ROWS[0], ...change } });
+
+    expect(JSON.stringify((await call(LIST_STUDENTS)).body)).not.toContain(
+      "confirmation",
+    );
+  });
+
+  test("refuses to confirm a link that is no longer the student's", async () => {
+    const { call } = await withClass();
+    await call(ADD, { input: { rows: ROWS } });
+
+    const result = await call(CONFIRM, {
+      studentId: CLASS,
+      input: { ...SEEN, scratchUrl: link(9) },
+    });
+
+    expect(result.status).toBe(409);
+  });
+
+  test.each([{}, { ...SEEN, by: "someone-else" }, { ...SEEN, scratchUrl: 1 }])(
+    "refuses a confirmation body of %j",
+    async (input) => {
+      const { call } = await withClass();
+      await call(ADD, { input: { rows: ROWS } });
+
+      expect((await call(CONFIRM, { studentId: CLASS, input })).status).toBe(
+        400,
+      );
+    },
+  );
+
+  test.each(["editor", "viewer"] as const)(
+    "a %s cannot confirm or take back",
+    async (role) => {
+      const { call } = await withClass(role);
+
+      expect((await call(CONFIRM, first)).status).toBe(403);
+      expect((await call(UNCONFIRM, { studentId: CLASS })).status).toBe(403);
+    },
+  );
+
+  test("cannot confirm in a class of another workspace", async () => {
+    const { call, classes } = setup();
+    classes.push({
+      ...NEW_CLASS,
+      id: CLASS,
+      workspaceId: OTHER,
+      createdAt: CREATED_AT,
+    });
+
+    expect((await call(CONFIRM, first)).status).toBe(404);
+    expect((await call(UNCONFIRM, { studentId: CLASS })).status).toBe(404);
   });
 
   test("logs counts and IDs but never a name, a link or a title", async () => {

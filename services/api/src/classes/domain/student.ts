@@ -4,10 +4,19 @@ import { MAX_ROWS, projectIdOf, rowProblem, type StudentRow } from "./parse.ts";
 // A student is a pending certificate until it is issued (docs/data-model.md).
 export type StudentStatus = "pending" | "issued" | "revoked" | "removed";
 
+// Who looked at the Scratch project and ticked it, by eye (ADR 0021).
+export interface Confirmation {
+  by: string;
+  at: string;
+}
+
 export interface Student extends StudentRow {
   id: string;
   status: StudentStatus;
+  confirmation?: Confirmation;
 }
+
+export type SeenProject = Pick<StudentRow, "scratchUrl" | "projectTitle">;
 
 function cell(value: unknown): string {
   if (typeof value !== "string") throw new DomainError("invalid");
@@ -61,6 +70,24 @@ export function parseNewStudents(
     seen.add(projectIdOf(row.scratchUrl) ?? "");
     return row;
   });
+}
+
+// The link and title the teacher had on screen when they ticked.
+export function parseSeenProject(input: unknown): SeenProject {
+  if (typeof input !== "object" || input === null) {
+    throw new DomainError("invalid");
+  }
+  const { scratchUrl, projectTitle, ...extra } = input as Record<
+    string,
+    unknown
+  >;
+  if (Object.keys(extra).length > 0) throw new DomainError("invalid");
+  const seen = {
+    scratchUrl: cell(scratchUrl),
+    projectTitle: cell(projectTitle),
+  };
+  if (!projectIdOf(seen.scratchUrl)) throw new DomainError("invalid");
+  return seen;
 }
 
 // `others` is every student of the class except the one being changed.

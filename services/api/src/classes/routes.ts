@@ -14,6 +14,7 @@ import { parseNewClass, type ClassRecord } from "./domain/class.ts";
 import type { ClassRepository } from "./domain/repository.ts";
 import {
   parseNewStudents,
+  parseSeenProject,
   parseStudentEdit,
   type Student,
 } from "./domain/student.ts";
@@ -49,7 +50,15 @@ function classView({
 
 function studentView(student: Student) {
   const { id, givenName, familyName, scratchUrl, projectTitle } = student;
-  return { id, givenName, familyName, scratchUrl, projectTitle };
+  const { confirmation } = student;
+  return {
+    id,
+    givenName,
+    familyName,
+    scratchUrl,
+    projectTitle,
+    ...(confirmation && { confirmation }),
+  };
 }
 
 // Logs carry counts and IDs, never a name, a link or a title (APP 3).
@@ -134,6 +143,31 @@ export function classRoutes({
     return { id: studentId, ...row };
   };
 
+  // The confirmation routes show a name on screen, so they need "rows:check".
+  async function studentOf(event: ApiEvent) {
+    const { workspaceId, sub } = await guard(event, "rows:check");
+    const { id: classId } = await ownClass(event, workspaceId);
+    return { classId, studentId: pathId(event, "studentId"), sub };
+  }
+
+  const confirm: Route = async (event) => {
+    const { classId, studentId, sub } = await studentOf(event);
+    const seen = parseSeenProject(jsonBody(event));
+    await classes.confirmStudent(classId, studentId, seen, {
+      by: sub,
+      at: now().toISOString(),
+    });
+    logger.info("student_confirmed", { classId, studentId });
+    return new NoContent();
+  };
+
+  const unconfirm: Route = async (event) => {
+    const { classId, studentId } = await studentOf(event);
+    await classes.unconfirmStudent(classId, studentId);
+    logger.info("student_unconfirmed", { classId, studentId });
+    return new NoContent();
+  };
+
   const removeStudent: Route = async (event) => {
     const { workspaceId } = await guard(event, "students:edit");
     const { id: classId } = await ownClass(event, workspaceId);
@@ -152,5 +186,7 @@ export function classRoutes({
     [`POST ${root}/{classId}/students`]: addStudents,
     [`PATCH ${root}/{classId}/students/{studentId}`]: editStudent,
     [`DELETE ${root}/{classId}/students/{studentId}`]: removeStudent,
+    [`PUT ${root}/{classId}/students/{studentId}/confirmation`]: confirm,
+    [`DELETE ${root}/{classId}/students/{studentId}/confirmation`]: unconfirm,
   };
 }

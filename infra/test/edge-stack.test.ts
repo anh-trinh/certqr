@@ -180,6 +180,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s web delivery", (environment) => {
         "object-src 'none'",
         "base-uri 'none'",
         "frame-ancestors 'none'",
+        "frame-src https://scratch.mit.edu",
       ].join("; "),
       Override: true,
     });

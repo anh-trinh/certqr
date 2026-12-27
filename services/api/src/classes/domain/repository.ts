@@ -1,6 +1,6 @@
 import type { ClassRecord } from "./class.ts";
 import type { StudentRow } from "./parse.ts";
-import type { Student } from "./student.ts";
+import type { Confirmation, SeenProject, Student } from "./student.ts";
 
 export interface ClassRepository {
   create(record: ClassRecord): Promise<void>;
@@ -11,11 +11,20 @@ export interface ClassRepository {
   // All or none; an ID that exists already rejects with a conflict.
   addStudents(classId: string, students: Student[]): Promise<void>;
   // Only a pending student: rejects with not-found if absent, conflict if issued.
+  // A new link or title removes the confirmation.
   updateStudent(
     classId: string,
     studentId: string,
     row: StudentRow,
   ): Promise<void>;
+  // Conflict if the link or title is no longer the one that was seen.
+  confirmStudent(
+    classId: string,
+    studentId: string,
+    seen: SeenProject,
+    confirmation: Confirmation,
+  ): Promise<void>;
+  unconfirmStudent(classId: string, studentId: string): Promise<void>;
   // Erases the names and the link, keeps the ID and status "removed".
   removeStudent(classId: string, studentId: string): Promise<void>;
 }

@@ -1,56 +1,141 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import {
+  canIssue,
+  unconfirmed,
+} from "../../../../services/api/src/classes/domain/issue.ts";
+import { projectIdOf } from "../../../../services/api/src/classes/domain/parse.ts";
 import { useLoad, type Api } from "../api.ts";
 import { LoadProblem } from "../forms.tsx";
-import { readStudents } from "./loaders.ts";
+import { readStudents, type ListedStudent } from "./loaders.ts";
 import { PasteStudents } from "./paste-students.tsx";
+import { ProjectCheck } from "./project-check.tsx";
 
 const link = (url: string) => url.replace("https://scratch.mit.edu/", "");
+const fullName = (student: ListedStudent) =>
+  `${student.givenName} ${student.familyName}`.trim();
+
+function Readiness({ students }: { students: ListedStudent[] }) {
+  const confirmed = students.filter((student) => student.confirmation);
+  return (
+    <>
+      <p role="status">
+        {confirmed.length} of {students.length} rows confirmed.
+      </p>
+      {!canIssue(students) && (
+        <p>
+          Certificates cannot be issued yet. Check the project of:{" "}
+          {unconfirmed(students).map(fullName).join(", ")}.
+        </p>
+      )}
+    </>
+  );
+}
+
+function Register({
+  students,
+  onCheck,
+}: {
+  students: ListedStudent[];
+  onCheck: (id: string) => void;
+}) {
+  return (
+    <table className="register">
+      <caption>Students ({students.length})</caption>
+      <thead>
+        <tr>
+          <th scope="col">First name</th>
+          <th scope="col">Family name</th>
+          <th scope="col">Scratch project</th>
+          <th scope="col">Project title</th>
+          <th scope="col">Check</th>
+        </tr>
+      </thead>
+      <tbody>
+        {students.map((student) => (
+          <tr key={student.id}>
+            <td>{student.givenName}</td>
+            <td>{student.familyName}</td>
+            <td>{link(student.scratchUrl)}</td>
+            <td>{student.projectTitle}</td>
+            <td>
+              {student.confirmation ? "Confirmed " : ""}
+              {projectIdOf(student.scratchUrl) && (
+                <button
+                  type="button"
+                  aria-label={`Check project of ${fullName(student)}`}
+                  onClick={() => onCheck(student.id)}
+                >
+                  Check project
+                </button>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Notices({
+  state,
+  first,
+  onRetry,
+}: {
+  state: "loading" | "failed" | "missing" | "ready";
+  first: boolean;
+  onRetry: () => void;
+}) {
+  if (state === "failed") return <LoadProblem onRetry={onRetry} />;
+  if (state === "missing") {
+    return (
+      <p className="problem" role="alert">
+        This class is not available.
+      </p>
+    );
+  }
+  return state === "loading" && first ? (
+    <p role="status">Loading the students…</p>
+  ) : null;
+}
 
 // Rendered only for people who may see names: the API refuses everyone else.
 export function StudentsSection({ api, path }: { api: Api; path: string }) {
-  const [students, retry] = useLoad(api, path, readStudents);
+  const [students, retry, reload] = useLoad(api, path, readStudents);
+  const [openId, setOpenId] = useState("");
   // The paste box stays on screen while the list reloads after a save, so its
   // "Saved" message and the keyboard focus are not lost with it.
   const count = useRef<number | null>(null);
   if (students.state === "ready") count.current = students.data.length;
+  const open =
+    students.state === "ready"
+      ? students.data.find((student) => student.id === openId)
+      : undefined;
 
   return (
     <>
-      {students.state === "loading" && count.current === null && (
-        <p role="status">Loading the students…</p>
-      )}
-      {students.state === "failed" && <LoadProblem onRetry={retry} />}
-      {students.state === "missing" && (
-        <p className="problem" role="alert">
-          This class is not available.
-        </p>
-      )}
+      <Notices
+        state={students.state}
+        first={count.current === null}
+        onRetry={retry}
+      />
       {students.state === "ready" &&
         (students.data.length === 0 ? (
           <p>No students yet. Paste your list below.</p>
         ) : (
-          <table className="register">
-            <caption>Students ({students.data.length})</caption>
-            <thead>
-              <tr>
-                <th scope="col">First name</th>
-                <th scope="col">Family name</th>
-                <th scope="col">Scratch project</th>
-                <th scope="col">Project title</th>
-              </tr>
-            </thead>
-            <tbody>
-              {students.data.map((student) => (
-                <tr key={student.id}>
-                  <td>{student.givenName}</td>
-                  <td>{student.familyName}</td>
-                  <td>{link(student.scratchUrl)}</td>
-                  <td>{student.projectTitle}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <>
+            <Register students={students.data} onCheck={setOpenId} />
+            <Readiness students={students.data} />
+          </>
         ))}
+      {open && (
+        <ProjectCheck
+          key={open.id}
+          api={api}
+          path={path}
+          student={open}
+          onChanged={reload}
+        />
+      )}
       {count.current !== null && (
         <PasteStudents
           api={api}

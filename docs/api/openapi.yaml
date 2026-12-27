@@ -505,12 +505,16 @@ paths:
         "204": { description: Removed }
         default: { $ref: "#/components/responses/Error" }
 
-  /workspaces/{workspaceId}/classes/{classId}/row-checks:
+  /workspaces/{workspaceId}/classes/{classId}/students/{studentId}/confirmation:
     parameters:
       - $ref: "#/components/parameters/WorkspaceId"
       - $ref: "#/components/parameters/ClassId"
-    post:
-      summary: Check pasted rows against Scratch; stores nothing
+      - { name: studentId, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Record that the Scratch project was checked by eye (issuer or owner)
+      description: >
+        The body is the link and title that were on screen. A conflict means
+        they changed since. Nothing is requested from Scratch.
       requestBody:
         required: true
         content:
@@ -518,11 +522,17 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [rows]
+              required: [scratchUrl, projectTitle]
               properties:
-                rows: { $ref: "#/components/schemas/Rows" }
+                scratchUrl: { type: string }
+                projectTitle: { type: string }
       responses:
-        "200": { $ref: "#/components/responses/List" }
+        "204": { description: Confirmed }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Take the confirmation back (issuer or owner)
+      responses:
+        "204": { description: No longer confirmed }
         default: { $ref: "#/components/responses/Error" }
 
   /workspaces/{workspaceId}/classes/{classId}/issue-jobs:

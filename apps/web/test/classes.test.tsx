@@ -230,6 +230,120 @@ describe("class page", () => {
   });
 });
 
+describe("project check", () => {
+  const STUDENTS = "/api/workspaces/ws-1/classes/c-1/students";
+  const student = (n: number, givenName: string, confirmed = false) => ({
+    id: `s-${String(n)}`,
+    givenName,
+    familyName: "Tran",
+    scratchUrl: link(n),
+    projectTitle: `Game ${String(n)}`,
+    ...(confirmed && {
+      confirmation: { by: "sub-kim", at: "2026-03-01T00:00:00.000Z" },
+    }),
+  });
+  const list = (...items: unknown[]): Reply => [200, { items }];
+  const players = () => document.querySelectorAll("iframe");
+  const check = async (name: string) =>
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: `Check project of ${name} Tran`,
+      }),
+    );
+  const tick = () =>
+    screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "This project is shared and belongs to this student",
+    });
+
+  test("loads nothing from Scratch until a button is pressed, then one player", async () => {
+    classRoutes("issuer", {
+      [`GET ${STUDENTS}`]: list(student(1, "Mai"), student(2, "Linh")),
+    });
+    await show(CLASS_PATH);
+
+    await screen.findByRole("table", { name: "Students (2)" });
+    expect(players()).toHaveLength(0);
+
+    await check("Mai");
+    await check("Linh");
+
+    expect([...players()].map((frame) => frame.getAttribute("src"))).toEqual([
+      "https://scratch.mit.edu/projects/2/embed",
+    ]);
+    const panel = screen.getByRole("region", { name: "Linh Tran" });
+    expect(within(panel).getByText("Game 2")).toBeTruthy();
+  });
+
+  test("counts the confirmed rows and names those that block issuing", async () => {
+    classRoutes("owner", {
+      [`GET ${STUDENTS}`]: list(student(1, "Mai", true), student(2, "Linh")),
+    });
+    await show(CLASS_PATH);
+
+    expect(await screen.findByText("1 of 2 rows confirmed.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Certificates cannot be issued yet. Check the project of: Linh Tran.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("ticking sends what is on screen and keeps the player open", async () => {
+    const fetch = classRoutes("issuer");
+    let confirmed = false;
+    const answer = fetch.getMockImplementation()!;
+    fetch.mockImplementation((url, init) => {
+      if (url === STUDENTS) {
+        const items = [student(1, "Mai", confirmed)];
+        return Promise.resolve(new Response(JSON.stringify({ items })));
+      }
+      if (url === `${STUDENTS}/s-1/confirmation`) {
+        confirmed = init?.method === "PUT";
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return answer(url, init);
+    });
+    await show(CLASS_PATH);
+    await check("Mai");
+
+    fireEvent.click(tick());
+
+    expect(await screen.findByText("1 of 1 rows confirmed.")).toBeTruthy();
+    expect(tick().checked).toBe(true);
+    expect(players()).toHaveLength(1);
+    const sent = fetch.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({
+      scratchUrl: link(1),
+      projectTitle: "Game 1",
+    });
+
+    fireEvent.click(tick());
+
+    expect(await screen.findByText("0 of 1 rows confirmed.")).toBeTruthy();
+    expect(fetch.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(
+      true,
+    );
+  });
+
+  test("says to look again when the row changed under the teacher", async () => {
+    classRoutes("issuer", {
+      [`GET ${STUDENTS}`]: list(student(1, "Mai")),
+      [`PUT ${STUDENTS}/s-1/confirmation`]: [409],
+    });
+    await show(CLASS_PATH);
+    await check("Mai");
+
+    fireEvent.click(tick());
+
+    expect(
+      await screen.findByText(
+        "Not saved: the link or title has changed. Check the project again.",
+      ),
+    ).toBeTruthy();
+    expect(tick().checked).toBe(false);
+  });
+});
+
 describe("classes page", () => {
   test("creates a class from a saved template and opens it", async () => {
     const fetch = api({

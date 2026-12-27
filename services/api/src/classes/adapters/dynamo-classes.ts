@@ -50,11 +50,23 @@ function toStudent(item: Item): Student {
     // Students saved before titles were kept have none.
     projectTitle: item["projectTitle"]?.S ?? "",
     status,
+    ...(item["confirmedBy"] && {
+      confirmation: {
+        by: text(item, "confirmedBy"),
+        at: text(item, "confirmedAt"),
+      },
+    }),
   };
 }
 
 // Only a pending student can change: an issued one is already printed.
 const IS_PENDING = "attribute_exists(PK) AND #status = :pending";
+// Rows saved before titles were kept have none, which reads as "".
+const isUnchanged = (title: string) =>
+  `${IS_PENDING} AND scratchUrl = :url AND ${title ? "projectTitle = :title" : "(attribute_not_exists(projectTitle) OR projectTitle = :title)"}`;
+const SET_FIELDS =
+  "SET givenName = :given, familyName = :family, scratchUrl = :url, projectTitle = :title";
+const CONFIRMATION = "confirmedBy, confirmedAt";
 
 export function dynamoClasses(
   client: DynamoDBClient,
@@ -76,19 +88,21 @@ export function dynamoClasses(
     throw new DomainError(gone ? "not-found" : "conflict");
   }
 
-  async function updatePending(
+  // False when the condition does not hold.
+  async function tryUpdate(
     classId: string,
     studentId: string,
     expression: string,
+    condition: string,
     values: Record<string, { S: string }>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       await client.send(
         new UpdateItemCommand({
           TableName: table,
           Key: studentKey(classId, studentId),
           UpdateExpression: expression,
-          ConditionExpression: IS_PENDING,
+          ConditionExpression: condition,
           ExpressionAttributeNames: { "#status": "status" },
           ExpressionAttributeValues: {
             ":pending": { S: "pending" },
@@ -96,12 +110,22 @@ export function dynamoClasses(
           },
         }),
       );
+      return true;
     } catch (error) {
-      if (error instanceof ConditionalCheckFailedException) {
-        return refuse(classId, studentId);
-      }
+      if (error instanceof ConditionalCheckFailedException) return false;
       throw error;
     }
+  }
+
+  async function updatePending(
+    classId: string,
+    studentId: string,
+    expression: string,
+    values: Record<string, { S: string }>,
+    condition = IS_PENDING,
+  ): Promise<void> {
+    const args = [classId, studentId, expression, condition, values] as const;
+    if (!(await tryUpdate(...args))) await refuse(classId, studentId);
   }
 
   return {
@@ -200,23 +224,50 @@ export function dynamoClasses(
         throw repeated ? new DomainError("conflict") : error;
       }
     },
-    updateStudent: (classId, studentId, row) =>
+    async updateStudent(classId, studentId, row) {
+      const values = {
+        ":given": { S: row.givenName },
+        ":family": { S: row.familyName },
+        ":url": { S: row.scratchUrl },
+        ":title": { S: row.projectTitle },
+      };
+      // Keep the confirmation only over the same link and title. If another
+      // save gets in between, the worst case is one confirmation too few.
+      const kept = await tryUpdate(
+        classId,
+        studentId,
+        SET_FIELDS,
+        isUnchanged(row.projectTitle),
+        values,
+      );
+      if (kept) return;
+      await updatePending(
+        classId,
+        studentId,
+        `${SET_FIELDS} REMOVE ${CONFIRMATION}`,
+        values,
+      );
+    },
+    confirmStudent: (classId, studentId, seen, { by, at }) =>
       updatePending(
         classId,
         studentId,
-        "SET givenName = :given, familyName = :family, scratchUrl = :url, projectTitle = :title",
+        "SET confirmedBy = :by, confirmedAt = :at",
         {
-          ":given": { S: row.givenName },
-          ":family": { S: row.familyName },
-          ":url": { S: row.scratchUrl },
-          ":title": { S: row.projectTitle },
+          ":url": { S: seen.scratchUrl },
+          ":title": { S: seen.projectTitle },
+          ":by": { S: by },
+          ":at": { S: at },
         },
+        isUnchanged(seen.projectTitle),
       ),
+    unconfirmStudent: (classId, studentId) =>
+      updatePending(classId, studentId, `REMOVE ${CONFIRMATION}`, {}),
     removeStudent: (classId, studentId) =>
       updatePending(
         classId,
         studentId,
-        "SET #status = :removed REMOVE givenName, familyName, scratchUrl, projectTitle",
+        `SET #status = :removed REMOVE givenName, familyName, scratchUrl, projectTitle, ${CONFIRMATION}`,
         { ":removed": { S: "removed" } },
       ),
   };
