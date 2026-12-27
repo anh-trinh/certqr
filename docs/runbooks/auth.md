@@ -80,3 +80,27 @@ A first Google sign-in creates a user, even though self sign-up is off. Disablin
    ```
 
 Access and ID tokens already issued stay valid for anything that only checks their signature, until they expire (60 minutes by default).
+
+## Reset the synthetic users
+
+The acceptance tests sign in on `dev` as four accounts at `example.test`: `owner-a`, `issuer-b`, `other-c` and `unverified-d`, whose email is not verified. No email is sent to them. Their random passwords are in the Parameter Store SecureString `/certqr/dev/acceptance-users`, and the script never prints one. Production accepts Google only, and the script refuses a pool whose name does not contain `dev`.
+
+Deleting a user does not delete the workspaces it owns. The new user has a new ID, so it does not see them.
+
+1. Delete the users and the stored passwords. On the first run there is nothing to delete, so go to step 2.
+
+   ```powershell
+   $env:AWS_PROFILE = "certqr-admin"; node infra/scripts/test-users.mjs delete
+   ```
+
+2. Create them again. If this stops half-way, start again from step 1.
+
+   ```powershell
+   $env:AWS_PROFILE = "certqr-admin"; node infra/scripts/test-users.mjs create
+   ```
+
+3. Check that four users exist and that only `unverified-d` has `email_verified` set to `false`. Do not read the parameter.
+
+   ```powershell
+   aws cognito-idp list-users --user-pool-id <pool-id> --query "Users[].Attributes[?Name=='email' || Name=='email_verified'].Value" --region ap-southeast-2 --profile certqr-admin
+   ```

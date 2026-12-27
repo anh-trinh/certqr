@@ -10,6 +10,7 @@
     "services/render/e2e",
     "infra/bin",
     "infra/lib",
-    "infra/test"
+    "infra/test",
+    "tests/acceptance"
   ]
 }

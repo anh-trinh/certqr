@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fixture hostile-ssrf</title>
+    <link rel="stylesheet" href="http://169.254.169.254/latest/meta-data/" />
+    <style>
+      @import url(https://example.invalid/evil.css);
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+      body {
+        width: 297mm;
+        height: 210mm;
+        font-family: "Nunito";
+      }
+    </style>
+  </head>
+  <body>
+    <div data-fit>{{student_name}}</div>
+    <p>{{course_name}} {{issue_date}}</p>
+    <img alt="QR code" style="width: 30mm; height: 30mm" src="{{qr_code}}" />
+    <img alt="" src="http://169.254.169.254/latest/meta-data/" /><img
+      alt=""
+      src="file:///etc/passwd"
+    /><iframe src="file:///etc/passwd"></iframe>
+  </body>
+</html>

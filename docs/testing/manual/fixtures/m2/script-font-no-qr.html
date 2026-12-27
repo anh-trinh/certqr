@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fixture script-font-no-qr</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Lobster"
+    />
+    <style>
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+      body {
+        font-family: "Lobster";
+      }
+      body {
+        width: 297mm;
+        height: 210mm;
+        font-family: "Nunito";
+      }
+    </style>
+  </head>
+  <body>
+    <div data-fit>{{student_name}}</div>
+    <p>{{course_name}} {{issue_date}}</p>
+
+    <script>
+      alert(1);
+    </script>
+  </body>
+</html>

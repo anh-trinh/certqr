@@ -31,6 +31,28 @@ export function readSaved(data: unknown): Saved[] | null {
   return saved;
 }
 
+export interface Checked {
+  html: string;
+  findings: { code: string; fix: string; detail?: string }[];
+}
+
+// The check route's reply: the cleaned HTML and what is still wrong with it.
+export function readChecked(data: unknown): Checked | null {
+  const findings = (data as { findings?: unknown } | null)?.findings;
+  if (!hasStrings(data, "html") || !Array.isArray(findings)) return null;
+  const read: Checked["findings"] = [];
+  for (const found of findings as unknown[]) {
+    if (!hasStrings(found, "code", "fix")) return null;
+    const detail = (found as { detail?: unknown }).detail;
+    read.push({
+      code: found.code,
+      fix: found.fix,
+      ...(typeof detail === "string" ? { detail } : {}),
+    });
+  }
+  return { html: data.html, findings: read };
+}
+
 export const readWorkspace = (data: unknown) =>
   hasStrings(data, "name", "role") ? data : null;
 export const readLibrary = (data: unknown) => listOf(data, "id", "name");
