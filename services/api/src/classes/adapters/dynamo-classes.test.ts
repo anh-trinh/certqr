@@ -151,6 +151,21 @@ describe("confirmation", () => {
     });
   });
 
+  test("accepts a row that was stored without a title", async () => {
+    const { repository, sent } = setup();
+
+    await repository.confirmStudent(
+      "c1",
+      "s1",
+      { ...ROW, projectTitle: "" },
+      BY,
+    );
+
+    expect(sent[0]?.input).toMatchObject({
+      ConditionExpression: `${PENDING} AND scratchUrl = :url AND (attribute_not_exists(projectTitle) OR projectTitle = :title)`,
+    });
+  });
+
   test("is a conflict when the pending student has changed", async () => {
     const { repository } = setup(failedCondition(), {
       Item: { status: { S: "pending" } },

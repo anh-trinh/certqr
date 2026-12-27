@@ -61,7 +61,9 @@ function toStudent(item: Item): Student {
 
 // Only a pending student can change: an issued one is already printed.
 const IS_PENDING = "attribute_exists(PK) AND #status = :pending";
-const IS_UNCHANGED = `${IS_PENDING} AND scratchUrl = :url AND projectTitle = :title`;
+// Rows saved before titles were kept have none, which reads as "".
+const isUnchanged = (title: string) =>
+  `${IS_PENDING} AND scratchUrl = :url AND ${title ? "projectTitle = :title" : "(attribute_not_exists(projectTitle) OR projectTitle = :title)"}`;
 const SET_FIELDS =
   "SET givenName = :given, familyName = :family, scratchUrl = :url, projectTitle = :title";
 const CONFIRMATION = "confirmedBy, confirmedAt";
@@ -235,7 +237,7 @@ export function dynamoClasses(
         classId,
         studentId,
         SET_FIELDS,
-        IS_UNCHANGED,
+        isUnchanged(row.projectTitle),
         values,
       );
       if (kept) return;
@@ -257,7 +259,7 @@ export function dynamoClasses(
           ":by": { S: by },
           ":at": { S: at },
         },
-        IS_UNCHANGED,
+        isUnchanged(seen.projectTitle),
       ),
     unconfirmStudent: (classId, studentId) =>
       updatePending(classId, studentId, `REMOVE ${CONFIRMATION}`, {}),
