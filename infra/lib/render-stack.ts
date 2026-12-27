@@ -27,6 +27,8 @@ const RENDER_ENTRY = fileURLToPath(
 // Fixed, so CDK never has to look them up in the account.
 const ZONES = [`${config.region}a`, `${config.region}b`];
 const MAX_CONCURRENT_RENDERS = 5;
+// The queue takes at most the five above; the rest stay for template previews.
+const PREVIEW_CONCURRENCY = 2;
 const RENDER_TIMEOUT_SECONDS = 30;
 
 export function issueQueueName(environment: DeployEnvironment): string {
@@ -145,7 +147,8 @@ export class RenderStack extends Stack {
       architecture: lambda.Architecture.X86_64,
       memorySize: 2048,
       timeout: Duration.seconds(RENDER_TIMEOUT_SECONDS),
-      reservedConcurrentExecutions: MAX_CONCURRENT_RENDERS,
+      reservedConcurrentExecutions:
+        MAX_CONCURRENT_RENDERS + PREVIEW_CONCURRENCY,
       logGroup: new logs.LogGroup(this, "RenderLogs", {
         retention: logs.RetentionDays.ONE_MONTH,
         removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,

@@ -35,10 +35,12 @@ const student = (id: string, over: Partial<Student> = {}): Student => ({
 
 function setup(rows: Student[], role: Role = "issuer") {
   let students = rows;
+  let queuedAt = "2026-12-27T01:00:00.000Z";
   let jobOfClass: string | undefined;
   const tasks = new Map<string, JobTask>();
   const sent: unknown[] = [];
   const consents: unknown[] = [];
+  const assigned: unknown[] = [];
 
   const classes: Pick<ClassRepository, "find" | "listStudents"> = {
     find: (workspaceId, classId) =>
@@ -56,6 +58,7 @@ function setup(rows: Student[], role: Role = "issuer") {
       return Promise.resolve(jobOfClass);
     },
     assign: (job, moved, certificateId) => {
+      assigned.push(job.consent);
       students = students.map((s) =>
         s === moved ? { ...s, id: certificateId, jobId: job.id } : s,
       );
@@ -63,8 +66,10 @@ function setup(rows: Student[], role: Role = "issuer") {
       return Promise.resolve();
     },
     tasks: () => Promise.resolve([...tasks.values()]),
-    jobWorkspace: (jobId) =>
-      Promise.resolve(jobId === JOB ? WORKSPACE : undefined),
+    job: (jobId) =>
+      Promise.resolve(
+        jobId === JOB ? { workspaceId: WORKSPACE, queuedAt } : undefined,
+      ),
   };
   const queue: IssueQueue = (messages) => {
     sent.push(...messages);
@@ -128,13 +133,16 @@ function setup(rows: Student[], role: Role = "issuer") {
   };
   const fail = (certificateId: string) =>
     tasks.set(certificateId, { certificateId, state: "failed" });
+  const queuedSince = (at: string) => void (queuedAt = at);
   return {
+    queuedSince,
     issue,
     status,
     finish,
     fail,
     sent,
     consents,
+    assigned,
     students: () => students,
   };
 }
@@ -269,4 +277,28 @@ describe("reading a job", () => {
 
     expect((await status()).status).toBe(403);
   });
+});
+
+test.each([
+  ["14 minutes", "2026-12-27T00:46:00.000Z", { pending: 1, failed: 0 }],
+  ["16 minutes", "2026-12-27T00:44:00.000Z", { pending: 0, failed: 1 }],
+])("counts a task still pending after %s", async (_, at, counts) => {
+  const { issue, status, queuedSince } = setup([student("s1")]);
+  await issue();
+  queuedSince(at);
+
+  expect((await status()).body).toMatchObject(counts);
+});
+
+test("records each issuer's consent with the students they add", async () => {
+  const { issue, assigned } = setup([student("s1")]);
+  await issue();
+
+  expect(assigned).toEqual([
+    {
+      version: CONSENT_VERSION,
+      by: "sub-kim",
+      at: "2026-12-27T01:00:00.000Z",
+    },
+  ]);
 });

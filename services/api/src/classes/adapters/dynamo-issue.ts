@@ -1,7 +1,5 @@
 import {
-  ConditionalCheckFailedException,
   GetItemCommand,
-  PutItemCommand,
   TransactionCanceledException,
   TransactWriteItemsCommand,
   UpdateItemCommand,
@@ -43,22 +41,19 @@ export function dynamoIssue(
         }),
       );
       const id = text(Attributes ?? {}, "jobId");
-      try {
-        await client.send(
-          new PutItemCommand({
-            TableName: table,
-            ConditionExpression: NEW_ITEM_ONLY,
-            Item: {
-              ...key(`JOB#${id}`, "META"),
-              ws: { S: workspaceId },
-              classId: { S: classId },
-              createdAt: { S: at },
-            },
-          }),
-        );
-      } catch (error) {
-        if (!(error instanceof ConditionalCheckFailedException)) throw error;
-      }
+      await client.send(
+        new UpdateItemCommand({
+          TableName: table,
+          Key: key(`JOB#${id}`, "META"),
+          UpdateExpression:
+            "SET ws = if_not_exists(ws, :ws), classId = if_not_exists(classId, :class), createdAt = if_not_exists(createdAt, :at), queuedAt = :at",
+          ExpressionAttributeValues: {
+            ":ws": { S: workspaceId },
+            ":class": { S: classId },
+            ":at": { S: at },
+          },
+        }),
+      );
       return id;
     },
     async assign(job, student, certificateId) {
@@ -82,6 +77,9 @@ export function dynamoIssue(
         confirmedBy: { S: student.confirmation?.by ?? "" },
         confirmedAt: { S: student.confirmation?.at ?? "" },
         jobId: { S: job.id },
+        consentVersion: { S: job.consent.version },
+        consentBy: { S: job.consent.by },
+        consentAt: { S: job.consent.at },
       };
       try {
         await client.send(
@@ -122,14 +120,19 @@ export function dynamoIssue(
         if (!moved) throw error;
       }
     },
-    async jobWorkspace(jobId) {
+    async job(jobId) {
       const { Item } = await client.send(
         new GetItemCommand({
           TableName: table,
           Key: key(`JOB#${jobId}`, "META"),
         }),
       );
-      return Item && text(Item, "ws");
+      return (
+        Item && {
+          workspaceId: text(Item, "ws"),
+          queuedAt: text(Item, "queuedAt"),
+        }
+      );
     },
     async tasks(jobId) {
       const items = await queryAll(client, {

@@ -109,7 +109,7 @@ describe.each(DEPLOY_ENVIRONMENTS)(
         Handler: "index.handler",
         MemorySize: 2048,
         Timeout: 30,
-        ReservedConcurrentExecutions: 5,
+        ReservedConcurrentExecutions: 7,
         VpcConfig: {
           SecurityGroupIds: [Match.anyValue()],
           SubnetIds: [Match.anyValue(), Match.anyValue()],

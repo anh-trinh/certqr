@@ -579,6 +579,9 @@ paths:
       - { name: jobId, in: path, required: true, schema: { type: string } }
     get:
       summary: Certificate counts of an issue job (issuer or owner)
+      description: >-
+        A task still pending 15 minutes after the job was last issued counts as
+        failed. Issuing the class again queues it again.
       responses:
         "200":
           description: Counts by status

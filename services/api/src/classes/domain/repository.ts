@@ -33,6 +33,8 @@ export interface IssueJob {
   id: string;
   workspaceId: string;
   classId: string;
+  // What the issuer of this request accepted, for the students it moves.
+  consent: { version: string; by: string; at: string };
 }
 
 export interface JobTask {
@@ -51,7 +53,10 @@ export interface IssueRepository {
   // nothing if the student changed or moved since it was read.
   assign(job: IssueJob, student: Student, certificateId: string): Promise<void>;
   tasks(jobId: string): Promise<JobTask[]>;
-  jobWorkspace(jobId: string): Promise<string | undefined>;
+  // queuedAt is when the job was last issued.
+  job(
+    jobId: string,
+  ): Promise<{ workspaceId: string; queuedAt: string } | undefined>;
 }
 
 export type IssueQueue = (

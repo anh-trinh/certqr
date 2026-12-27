@@ -24,6 +24,10 @@ export interface IssueDependencies {
   now: () => Date;
 }
 
+// Longer than three receives of one message (infra hides it 3 minutes each).
+// A render that times out or runs out of memory records nothing itself.
+const STALE_MS = 15 * 60 * 1000;
+
 export function issueRoutes({
   classes,
   issues,
@@ -51,13 +55,18 @@ export function issueRoutes({
     if (!canIssue(waiting) || (waiting.length === 0 && !started)) {
       throw new DomainError("conflict");
     }
-    const id = await issues.startJob(workspaceId, classId, {
-      jobId: newId(),
-      consentVersion: CONSENT_VERSION,
+    const consent = {
+      version: CONSENT_VERSION,
       by: sub,
       at: now().toISOString(),
+    };
+    const id = await issues.startJob(workspaceId, classId, {
+      jobId: newId(),
+      consentVersion: consent.version,
+      by: consent.by,
+      at: consent.at,
     });
-    const job = { id, workspaceId, classId };
+    const job = { id, workspaceId, classId, consent };
     await Promise.all(
       waiting.map((s) => issues.assign(job, s, newCertificateId())),
     );
@@ -74,18 +83,22 @@ export function issueRoutes({
   const status: Route = async (event) => {
     const { workspaceId } = await guard(event, "jobs:read");
     const jobId = pathId(event, "jobId");
-    if ((await issues.jobWorkspace(jobId)) !== workspaceId) {
+    const job = await issues.job(jobId);
+    if (job?.workspaceId !== workspaceId) {
       throw new DomainError("not-found");
     }
     const tasks = await issues.tasks(jobId);
     const count = (state: JobTask["state"]) =>
       tasks.filter((task) => task.state === state).length;
+    // Reported, not stored: the task stays open for a late render or a retry.
+    const stale = now().getTime() - Date.parse(job.queuedAt) > STALE_MS;
+    const unfinished = count("pending");
     return {
       jobId,
       total: tasks.length,
-      pending: count("pending"),
+      pending: stale ? 0 : unfinished,
       done: count("done"),
-      failed: count("failed"),
+      failed: count("failed") + (stale ? unfinished : 0),
     };
   };
 

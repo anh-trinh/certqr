@@ -1,5 +1,4 @@
 import {
-  ConditionalCheckFailedException,
   QueryCommand,
   TransactionCanceledException,
   TransactWriteItemsCommand,
@@ -45,10 +44,7 @@ const cancelled = (...codes: string[]) =>
 
 describe("startJob", () => {
   test("keeps the job the class already has", async () => {
-    const { issues, sent } = setup(
-      { Attributes: { jobId: { S: "first" } } },
-      new ConditionalCheckFailedException({ message: "no", $metadata: {} }),
-    );
+    const { issues, sent } = setup({ Attributes: { jobId: { S: "first" } } });
 
     const id = await issues.startJob("w1", "c1", JOB);
 
@@ -61,20 +57,27 @@ describe("startJob", () => {
       ) as string,
       ConditionExpression: "#status = :active",
     });
+    // Every issue restarts the clock the status reads; the rest stays.
     expect(sent[1]?.input).toMatchObject({
-      ConditionExpression: "attribute_not_exists(PK)",
-      Item: {
-        PK: { S: "JOB#first" },
-        SK: { S: "META" },
-        ws: { S: "w1" },
-        classId: { S: "c1" },
+      Key: { PK: { S: "JOB#first" }, SK: { S: "META" } },
+      UpdateExpression:
+        "SET ws = if_not_exists(ws, :ws), classId = if_not_exists(classId, :class), createdAt = if_not_exists(createdAt, :at), queuedAt = :at",
+      ExpressionAttributeValues: {
+        ":ws": { S: "w1" },
+        ":class": { S: "c1" },
+        ":at": { S: "t1" },
       },
     });
   });
 });
 
 describe("assign", () => {
-  const job = { id: "j1", workspaceId: "w1", classId: "c1" };
+  const job = {
+    id: "j1",
+    workspaceId: "w1",
+    classId: "c1",
+    consent: { version: "v2", by: "sub-lee", at: "t2" },
+  };
 
   test("moves the student to the certificate ID in one transaction", async () => {
     const { issues, sent } = setup();
@@ -101,6 +104,9 @@ describe("assign", () => {
               jobId: { S: "j1" },
               givenName: { S: "Mai" },
               confirmedBy: { S: "sub-kim" },
+              consentVersion: { S: "v2" },
+              consentBy: { S: "sub-lee" },
+              consentAt: { S: "t2" },
               status: { S: "pending" },
             },
           },
@@ -165,11 +171,16 @@ describe("tasks", () => {
   });
 });
 
-describe("jobWorkspace", () => {
-  test("reads the workspace of a job", async () => {
-    const { issues, sent } = setup({ Item: { ws: { S: "w1" } } });
+describe("job", () => {
+  test("reads the workspace and queue time of a job", async () => {
+    const { issues, sent } = setup({
+      Item: { ws: { S: "w1" }, queuedAt: { S: "t1" } },
+    });
 
-    expect(await issues.jobWorkspace("j1")).toBe("w1");
+    expect(await issues.job("j1")).toEqual({
+      workspaceId: "w1",
+      queuedAt: "t1",
+    });
     expect(sent[0]?.input).toMatchObject({
       Key: { PK: { S: "JOB#j1" }, SK: { S: "META" } },
     });
@@ -178,6 +189,6 @@ describe("jobWorkspace", () => {
   test("is undefined for a job that does not exist", async () => {
     const { issues } = setup({});
 
-    expect(await issues.jobWorkspace("j1")).toBeUndefined();
+    expect(await issues.job("j1")).toBeUndefined();
   });
 });
