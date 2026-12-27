@@ -116,6 +116,9 @@ function securityHeaders(
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",
+    // The player a teacher opens to check a project, and nothing else from
+    // Scratch (ADR 0021).
+    "frame-src https://scratch.mit.edu",
   ].join("; ");
 
   return new cloudfront.ResponseHeadersPolicy(scope, "SecurityHeaders", {

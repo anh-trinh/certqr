@@ -6,22 +6,26 @@ export interface Answer {
   data: unknown;
 }
 
-// A body makes the request a POST.
-export type Api = (path: string, body?: unknown) => Promise<Answer>;
+// A body makes the request a POST unless a method says otherwise.
+export type Api = (
+  path: string,
+  body?: unknown,
+  method?: "PUT" | "DELETE",
+) => Promise<Answer>;
 
 export function createApi(
   accessToken: string,
   onUnauthorized: () => void,
 ): Api {
-  return async (path, body) => {
+  return async (path, body, method) => {
     const authorization = `Bearer ${accessToken}`;
     try {
       const response = await fetch(
         `/api${path}`,
         body === undefined
-          ? { headers: { authorization } }
+          ? { headers: { authorization }, ...(method && { method }) }
           : {
-              method: "POST",
+              method: method ?? "POST",
               headers: { authorization, "content-type": "application/json" },
               body: JSON.stringify(body),
             },
@@ -64,7 +68,7 @@ export function useLoad<T>(
   api: Api,
   path: string,
   read: (data: unknown) => T | null,
-): [Loaded<T>, () => void] {
+): [Loaded<T>, retry: () => void, reload: () => void] {
   const [loaded, setLoaded] = useState<Loaded<T>>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
 
@@ -83,10 +87,15 @@ export function useLoad<T>(
     };
   }, [api, path, read, attempt]);
 
-  function retry(): void {
-    setLoaded({ state: "loading" });
+  // Reads again while what is shown stays on screen.
+  function reload(): void {
     setAttempt((count) => count + 1);
   }
 
-  return [loaded, retry];
+  function retry(): void {
+    setLoaded({ state: "loading" });
+    reload();
+  }
+
+  return [loaded, retry, reload];
 }
