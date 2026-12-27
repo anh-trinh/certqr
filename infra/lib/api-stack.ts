@@ -160,7 +160,7 @@ export class ApiStack extends Stack {
         authorizer,
         authorizationScopes: REQUIRED_SCOPES,
       });
-    const { DELETE, GET, POST } = apigwv2.HttpMethod;
+    const { DELETE, GET, PATCH, POST } = apigwv2.HttpMethod;
     addRoute("GetMe", GET, "/api/me");
     addRoute("CreateWorkspace", POST, "/api/workspaces");
     addRoute("ListWorkspaces", GET, "/api/workspaces");
@@ -181,5 +181,14 @@ export class ApiStack extends Stack {
     addRoute("GetTemplateVersion", GET, `${versions}/{version}`);
     addRoute("PreviewTemplate", POST, `${versions}/{version}/preview`);
     addRoute("GetLibraryTemplate", GET, "/api/library/{libraryId}");
+    const classes = "/api/workspaces/{workspaceId}/classes";
+    const students = `${classes}/{classId}/students`;
+    addRoute("CreateClass", POST, classes);
+    addRoute("ListClasses", GET, classes);
+    addRoute("GetClass", GET, `${classes}/{classId}`);
+    addRoute("ListStudents", GET, students);
+    addRoute("AddStudents", POST, students);
+    addRoute("EditStudent", PATCH, `${students}/{studentId}`);
+    addRoute("RemoveStudent", DELETE, `${students}/{studentId}`);
   }
 }

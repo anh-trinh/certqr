@@ -77,7 +77,15 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s staff sign-in", (environment) => {
       "openid",
       "profile",
     ]);
-    expect(client.SupportedIdentityProviders).toEqual(["Google"]);
+  });
+
+  // A password sign-in in production would bypass Google and its checks.
+  test("accepts pool users on dev only, for the synthetic accounts", () => {
+    const client = propertiesOf("AWS::Cognito::UserPoolClient");
+
+    expect(client.SupportedIdentityProviders).toEqual(
+      environment === "prod" ? ["Google"] : ["Google", "COGNITO"],
+    );
   });
 
   test("returns the browser only to the configured URL and the web app", () => {

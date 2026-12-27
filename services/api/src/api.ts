@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { LambdaClient } from "@aws-sdk/client-lambda";
 import { S3Client } from "@aws-sdk/client-s3";
+import { dynamoClasses } from "./classes/adapters/dynamo-classes.ts";
+import { classRoutes } from "./classes/routes.ts";
 import { httpHandler } from "./http/http-handler.ts";
 import { logger } from "./http/logger.ts";
 import { router } from "./http/router.ts";
@@ -31,6 +33,13 @@ if (!renderFunction) throw new Error("RENDER_FUNCTION is not set");
 const client = new DynamoDBClient({});
 const s3 = new S3Client({});
 const memberships = dynamoWorkspaces(client, table);
+const templateRepository = dynamoS3Templates(
+  client,
+  table,
+  s3,
+  bucket,
+  randomUUID,
+);
 
 // Exported so the CDK test can compare these keys with the gateway's routes.
 export const routes = {
@@ -46,10 +55,18 @@ export const routes = {
     appUrl,
   }),
   ...templateRoutes({
-    templates: dynamoS3Templates(client, table, s3, bucket, randomUUID),
+    templates: templateRepository,
     renderer: lambdaRenderer(new LambdaClient({}), renderFunction),
     links: s3Links(s3, filesBucket),
     library: s3Library(s3, bucket),
+    memberships,
+    logger,
+    newId: randomUUID,
+    now: () => new Date(),
+  }),
+  ...classRoutes({
+    classes: dynamoClasses(client, table),
+    templates: templateRepository,
     memberships,
     logger,
     newId: randomUUID,
