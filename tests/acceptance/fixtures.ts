@@ -67,6 +67,8 @@ async function signInAs(
   await expect(username.or(signedIn).first()).toBeVisible();
   // The login page remembers a user who only lost the app's session.
   if (await username.isVisible()) {
+    // WebKit: what is typed before the login page has loaded is lost.
+    await page.waitForLoadState("networkidle");
     await username.fill(email);
     // The page may ask for the email first and the password after it.
     if (!(await secret.isVisible())) await username.press("Enter");
