@@ -3,11 +3,14 @@ import {
   Duration,
   RemovalPolicy,
   Stack,
+  aws_cloudwatch as cloudwatch,
   aws_ec2 as ec2,
   aws_iam as iam,
   aws_lambda as lambda,
   aws_logs as logs,
+  aws_sqs as sqs,
 } from "aws-cdk-lib";
+import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
 import { NodejsFunction, OutputFormat } from "aws-cdk-lib/aws-lambda-nodejs";
 import type { Construct } from "constructs";
 import { config, type DeployEnvironment } from "./config.ts";
@@ -19,6 +22,7 @@ const RENDER_ENTRY = fileURLToPath(
 // Fixed, so CDK never has to look them up in the account.
 const ZONES = [`${config.region}a`, `${config.region}b`];
 const MAX_CONCURRENT_RENDERS = 5;
+const RENDER_TIMEOUT_SECONDS = 30;
 
 export function issueQueueName(environment: DeployEnvironment): string {
   return `certqr-${environment}-issue`;
@@ -102,7 +106,7 @@ export class RenderStack extends Stack {
       // The Chromium in @sparticuz/chromium's package is x64 only.
       architecture: lambda.Architecture.X86_64,
       memorySize: 2048,
-      timeout: Duration.seconds(30),
+      timeout: Duration.seconds(RENDER_TIMEOUT_SECONDS),
       reservedConcurrentExecutions: MAX_CONCURRENT_RENDERS,
       logGroup: new logs.LogGroup(this, "RenderLogs", {
         retention: logs.RetentionDays.ONE_MONTH,
@@ -126,6 +130,47 @@ export class RenderStack extends Stack {
       },
     });
     for (const statement of allowed) handler.addToRolePolicy(statement);
+    this.addIssueQueue(handler, environment);
+  }
+
+  // The Lambda service polls, so the function needs no network path to SQS.
+  private addIssueQueue(
+    handler: lambda.Function,
+    environment: DeployEnvironment,
+  ): void {
+    const encrypted = {
+      encryption: sqs.QueueEncryption.SQS_MANAGED,
+      enforceSSL: true,
+    };
+    const deadLetters = new sqs.Queue(this, "IssueDeadLetters", {
+      ...encrypted,
+      queueName: `${issueQueueName(environment)}-dlq`,
+      retentionPeriod: Duration.days(14),
+    });
+    const queue = new sqs.Queue(this, "IssueQueue", {
+      ...encrypted,
+      queueName: issueQueueName(environment),
+      visibilityTimeout: Duration.seconds(6 * RENDER_TIMEOUT_SECONDS),
+      // The cast: as for the VPC above.
+      deadLetterQueue: {
+        queue: deadLetters as sqs.IQueue,
+        maxReceiveCount: 3,
+      },
+    });
+    new cloudwatch.Alarm(this, "IssueDeadLettersAlarm", {
+      metric: deadLetters.metricApproximateNumberOfMessagesVisible(),
+      threshold: 0,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      evaluationPeriods: 1,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    handler.addEventSource(
+      new SqsEventSource(queue as sqs.IQueue, {
+        batchSize: 1,
+        maxConcurrency: MAX_CONCURRENT_RENDERS,
+        reportBatchItemFailures: true,
+      }),
+    );
   }
 
   private addS3Endpoint(vpc: ec2.Vpc, allowed: iam.PolicyStatement[]): void {

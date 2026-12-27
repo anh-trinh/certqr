@@ -120,6 +120,14 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       expect(statements.map((s) => s.Action)).toEqual([
         "s3:GetObject",
         "s3:PutObject",
+        // What the Lambda service needs to poll the issue queue, no sending.
+        [
+          "sqs:ReceiveMessage",
+          "sqs:ChangeMessageVisibility",
+          "sqs:GetQueueUrl",
+          "sqs:DeleteMessage",
+          "sqs:GetQueueAttributes",
+        ],
       ]);
       const [read, write] = statements.map((s) => JSON.stringify(s));
       expect(read).toContain("-templates-778355769242/library/*");
@@ -138,6 +146,49 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       expect(s3).toContain("-files-778355769242/renders/*");
       expect(s3).toContain("-files-778355769242/previews/*");
       expect(s3).not.toContain("-files-778355769242/*");
+    });
+
+    test("queues renders with a dead-letter queue after three attempts", () => {
+      template.resourceCountIs("AWS::SQS::Queue", 2);
+      template.hasResourceProperties("AWS::SQS::Queue", {
+        QueueName: `certqr-${environment}-issue`,
+        // Six times the render timeout.
+        VisibilityTimeout: 180,
+        SqsManagedSseEnabled: true,
+        RedrivePolicy: {
+          deadLetterTargetArn: Match.anyValue(),
+          maxReceiveCount: 3,
+        },
+      });
+      template.hasResourceProperties("AWS::SQS::Queue", {
+        QueueName: `certqr-${environment}-issue-dlq`,
+        SqsManagedSseEnabled: true,
+      });
+      for (const policy of resourcesOf(template, "AWS::SQS::QueuePolicy")) {
+        expect(JSON.stringify(policy.PolicyDocument)).toContain(
+          '"aws:SecureTransport":"false"',
+        );
+      }
+      template.resourceCountIs("AWS::SQS::QueuePolicy", 2);
+    });
+
+    test("raises an alarm as soon as a message is dead-lettered", () => {
+      template.hasResourceProperties("AWS::CloudWatch::Alarm", {
+        Namespace: "AWS/SQS",
+        MetricName: "ApproximateNumberOfMessagesVisible",
+        Threshold: 0,
+        ComparisonOperator: "GreaterThanThreshold",
+        EvaluationPeriods: 1,
+        TreatMissingData: "notBreaching",
+      });
+    });
+
+    test("takes one message at a time, at most five in parallel", () => {
+      template.hasResourceProperties("AWS::Lambda::EventSourceMapping", {
+        BatchSize: 1,
+        ScalingConfig: { MaximumConcurrency: 5 },
+        FunctionResponseTypes: ["ReportBatchItemFailures"],
+      });
     });
 
     test("ships the fonts and Chromium with the code", () => {
