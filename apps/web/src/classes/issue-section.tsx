@@ -67,6 +67,8 @@ export function IssueSection({ api, path, onIssued }: IssueProps) {
   async function issue(): Promise<void> {
     setSending(true);
     setProblem("");
+    // A retry answers with the same job, so clear it to start polling again.
+    setStatusUrl("");
     const { data } = await api(`${path}/issue`, {
       consent,
       consentVersion: CONSENT_VERSION,

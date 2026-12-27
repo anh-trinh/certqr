@@ -43,8 +43,15 @@ export interface WorkerDependencies {
 }
 
 export interface QueueEvent {
-  Records: { messageId: string; body: string }[];
+  Records: {
+    messageId: string;
+    body: string;
+    attributes: { ApproximateReceiveCount: string };
+  }[];
 }
+
+// The queue dead-letters a message after this many receives.
+export const MAX_RECEIVES = 3;
 
 // Both go into table keys, so nothing that could shape a key gets through.
 const JOB_ID = /^[\w-]{1,64}$/;
@@ -93,7 +100,7 @@ export function createIssueWorker(dependencies: WorkerDependencies) {
 
   return async (event: QueueEvent) => {
     const batchItemFailures: { itemIdentifier: string }[] = [];
-    for (const { messageId, body } of event.Records) {
+    for (const { messageId, body, attributes } of event.Records) {
       let message: ReturnType<typeof parseMessage> | undefined;
       try {
         message = parseMessage(body);
@@ -103,7 +110,9 @@ export function createIssueWorker(dependencies: WorkerDependencies) {
         // The name only: a message could carry a child's name.
         const code = error instanceof Error ? error.name : "Error";
         console.error(JSON.stringify({ messageId, code }));
-        if (message) {
+        // A task that will be tried again is still pending, not failed.
+        const last = Number(attributes.ApproximateReceiveCount) >= MAX_RECEIVES;
+        if (message && last) {
           await records.failed(
             message.jobId,
             message.certificateId,

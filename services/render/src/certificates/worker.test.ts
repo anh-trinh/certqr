@@ -47,8 +47,9 @@ function setup(overrides: { html?: string; fail?: string } = {}) {
   return { worker, calls };
 }
 
-const record = (messageId: string, body: unknown) => ({
+const record = (messageId: string, body: unknown, receive = 3) => ({
   messageId,
+  attributes: { ApproximateReceiveCount: String(receive) },
   body: typeof body === "string" ? body : JSON.stringify(body),
 });
 const message = (certificateId: string) =>
@@ -106,6 +107,17 @@ test("reports only the failed message and records the error code alone", async (
     JSON.stringify(calls.filter(([name]) => name === "failed")),
   ).not.toMatch("Example");
   expect(calls.map(([name]) => name)).toContain("issued");
+});
+
+test("leaves a task pending while the queue will deliver it again", async () => {
+  const { worker, calls } = setup({ fail: ADA });
+
+  const result = await worker({
+    Records: [record("m-A", { jobId: "job-1", certificateId: ADA }, 2)],
+  });
+
+  expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-A" }] });
+  expect(calls.map(([name]) => name)).not.toContain("failed");
 });
 
 test("does not render a template that differs from its saved hash", async () => {

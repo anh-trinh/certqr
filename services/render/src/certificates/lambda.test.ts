@@ -81,7 +81,13 @@ test("reads and writes its buckets and keeps web security on", async () => {
 
 test("takes a queue event to the issue worker", async () => {
   const result = await handler({
-    Records: [{ messageId: "m-1", body: "{}" }],
+    Records: [
+      {
+        messageId: "m-1",
+        body: "{}",
+        attributes: { ApproximateReceiveCount: "1" },
+      },
+    ],
   });
 
   expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-1" }] });

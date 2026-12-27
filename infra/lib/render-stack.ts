@@ -14,6 +14,7 @@ import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
 import { NodejsFunction, OutputFormat } from "aws-cdk-lib/aws-lambda-nodejs";
 import type { Construct } from "constructs";
 import { config, type DeployEnvironment } from "./config.ts";
+import { MAX_RECEIVES } from "../../services/render/src/certificates/worker.ts";
 import {
   filesBucketNameFor,
   tableNameFor,
@@ -197,7 +198,7 @@ export class RenderStack extends Stack {
       // The cast: as for the VPC above.
       deadLetterQueue: {
         queue: deadLetters as sqs.IQueue,
-        maxReceiveCount: 3,
+        maxReceiveCount: MAX_RECEIVES,
       },
     });
     new cloudwatch.Alarm(this, "IssueDeadLettersAlarm", {

@@ -506,6 +506,20 @@ describe("issuing certificates", () => {
     expect(polls()).toBe(before);
   });
 
+  test("checks again after issuing a second time", async () => {
+    const { routes } = issueRoutes([CONFIRMED], {
+      [ISSUE]: [202, { jobId: "j-1", total: 2 }],
+      [JOB]: job(1, 1),
+    });
+    await issueWithConsent();
+
+    routes[JOB] = job(2, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Issue certificates" }));
+    await wait(0);
+
+    expect(screen.getByText("2 of 2 certificates ready.")).toBeTruthy();
+  });
+
   test("keeps checking after a failed check", async () => {
     const { routes } = issueRoutes([CONFIRMED], {
       [ISSUE]: [202, { jobId: "j-1", total: 2 }],
