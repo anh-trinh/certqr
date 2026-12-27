@@ -49,6 +49,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       const deployed = routes.map((route) => route.Properties.RouteKey).sort();
       expect(deployed).toEqual([
         "DELETE /api/workspaces/{workspaceId}/classes/{classId}/students/{studentId}",
+        "DELETE /api/workspaces/{workspaceId}/classes/{classId}/students/{studentId}/confirmation",
         "DELETE /api/workspaces/{workspaceId}/invites/{inviteId}",
         "GET /api/library",
         "GET /api/library/{libraryId}",
@@ -72,6 +73,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
         "POST /api/workspaces/{workspaceId}/templates/check",
         "POST /api/workspaces/{workspaceId}/templates/{templateId}/versions",
         "POST /api/workspaces/{workspaceId}/templates/{templateId}/versions/{version}/preview",
+        "PUT /api/workspaces/{workspaceId}/classes/{classId}/students/{studentId}/confirmation",
       ]);
       // A key that differs between the two lists would answer 404 after deploy.
       expect(Object.keys(handled).sort()).toEqual(deployed);

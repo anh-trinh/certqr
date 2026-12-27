@@ -85,18 +85,23 @@ describe("addStudents", () => {
   );
 });
 
+const PENDING = "attribute_exists(PK) AND #status = :pending";
+const UNCHANGED = `${PENDING} AND scratchUrl = :url AND projectTitle = :title`;
+const SET_FIELDS =
+  "SET givenName = :given, familyName = :family, scratchUrl = :url, projectTitle = :title";
+
 describe("updateStudent", () => {
-  test("sets the four fields while the student is pending", async () => {
+  test("keeps the confirmation when link and title stay the same", async () => {
     const { repository, sent } = setup();
 
     await repository.updateStudent("c1", "s1", ROW);
 
+    expect(sent).toHaveLength(1);
     expect(sent[0]).toBeInstanceOf(UpdateItemCommand);
     expect(sent[0]?.input).toMatchObject({
       Key: { PK: { S: "CLASS#c1" }, SK: { S: "CERT#s1" } },
-      UpdateExpression:
-        "SET givenName = :given, familyName = :family, scratchUrl = :url, projectTitle = :title",
-      ConditionExpression: "attribute_exists(PK) AND #status = :pending",
+      UpdateExpression: SET_FIELDS,
+      ConditionExpression: UNCHANGED,
       ExpressionAttributeValues: {
         ":pending": { S: "pending" },
         ":given": { S: "Mai" },
@@ -107,11 +112,83 @@ describe("updateStudent", () => {
     });
   });
 
+  test("removes the confirmation when the link or the title changes", async () => {
+    const { repository, sent } = setup(failedCondition());
+
+    await repository.updateStudent("c1", "s1", ROW);
+
+    expect(sent[1]?.input).toMatchObject({
+      UpdateExpression: `${SET_FIELDS} REMOVE confirmedBy, confirmedAt`,
+      ConditionExpression: PENDING,
+    });
+  });
+
   test("says not-found when nothing is there", async () => {
-    const { repository } = setup(failedCondition(), {});
+    const { repository } = setup(failedCondition(), failedCondition(), {});
     await expect(
       repository.updateStudent("c1", "s1", ROW),
     ).rejects.toMatchObject({ kind: "not-found" });
+  });
+});
+
+describe("confirmation", () => {
+  const BY = { by: "sub-kim", at: "2026-01-02T03:04:05.000Z" };
+
+  test("is written only over the link and title that were seen", async () => {
+    const { repository, sent } = setup();
+
+    await repository.confirmStudent("c1", "s1", ROW, BY);
+
+    expect(sent[0]?.input).toMatchObject({
+      UpdateExpression: "SET confirmedBy = :by, confirmedAt = :at",
+      ConditionExpression: UNCHANGED,
+      ExpressionAttributeValues: {
+        ":url": { S: "u" },
+        ":title": { S: "Cat Game" },
+        ":by": { S: "sub-kim" },
+        ":at": { S: BY.at },
+      },
+    });
+  });
+
+  test("is a conflict when the pending student has changed", async () => {
+    const { repository } = setup(failedCondition(), {
+      Item: { status: { S: "pending" } },
+    });
+    await expect(
+      repository.confirmStudent("c1", "s1", ROW, BY),
+    ).rejects.toMatchObject({ kind: "conflict" });
+  });
+
+  test("can be taken back while the student is pending", async () => {
+    const { repository, sent } = setup();
+
+    await repository.unconfirmStudent("c1", "s1");
+
+    expect(sent[0]?.input).toMatchObject({
+      UpdateExpression: "REMOVE confirmedBy, confirmedAt",
+      ConditionExpression: PENDING,
+    });
+  });
+
+  test("is read back with the student", async () => {
+    const { repository } = setup({
+      Items: [
+        {
+          SK: { S: "CERT#s1" },
+          givenName: { S: "Mai" },
+          familyName: { S: "" },
+          scratchUrl: { S: "u" },
+          status: { S: "pending" },
+          confirmedBy: { S: BY.by },
+          confirmedAt: { S: BY.at },
+        },
+      ],
+    });
+
+    const [student] = await repository.listStudents("c1");
+
+    expect(student?.confirmation).toEqual(BY);
   });
 });
 
@@ -171,7 +248,7 @@ describe("removeStudent", () => {
     expect(sent[0]).toBeInstanceOf(UpdateItemCommand);
     expect(sent[0]?.input).toMatchObject({
       UpdateExpression:
-        "SET #status = :removed REMOVE givenName, familyName, scratchUrl, projectTitle",
+        "SET #status = :removed REMOVE givenName, familyName, scratchUrl, projectTitle, confirmedBy, confirmedAt",
       ConditionExpression: "attribute_exists(PK) AND #status = :pending",
     });
   });
@@ -187,9 +264,12 @@ describe("removeStudent", () => {
   test.each(["updateStudent", "removeStudent"] as const)(
     "%s treats a removed student as not-found, not a conflict",
     async (method) => {
-      const { repository } = setup(failedCondition(), {
-        Item: { status: { S: "removed" } },
-      });
+      const removed = { Item: { status: { S: "removed" } } };
+      // An edit tries the "unchanged" write first, then the one that removes.
+      const { repository } =
+        method === "updateStudent"
+          ? setup(failedCondition(), failedCondition(), removed)
+          : setup(failedCondition(), removed);
       const run =
         method === "updateStudent"
           ? repository.updateStudent("c1", "s1", ROW)
@@ -199,7 +279,7 @@ describe("removeStudent", () => {
   );
 
   test("says conflict when the certificate is already issued", async () => {
-    const { repository } = setup(failedCondition(), {
+    const { repository } = setup(failedCondition(), failedCondition(), {
       Item: { status: { S: "issued" } },
     });
     await expect(
