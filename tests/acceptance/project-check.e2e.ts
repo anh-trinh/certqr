@@ -63,7 +63,9 @@ test(
       .click();
     await expect(page.locator("iframe")).toHaveCount(1);
     await expect.poll(() => toScratch).toContain(`${LINK}/embed`);
-    await page.getByLabel(TICK).check();
+    // Not check(): the tick changes only after the server has saved it.
+    await page.getByLabel(TICK).click();
+    await expect(page.getByLabel(TICK)).toBeChecked();
     await expect(page.getByText("1 of 1 rows confirmed.")).toBeVisible();
 
     const edited = await owner("PATCH", student, {
