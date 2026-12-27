@@ -535,35 +535,42 @@ paths:
         "204": { description: No longer confirmed }
         default: { $ref: "#/components/responses/Error" }
 
-  /workspaces/{workspaceId}/classes/{classId}/issue-jobs:
+  /workspaces/{workspaceId}/classes/{classId}/issue:
     parameters:
       - $ref: "#/components/parameters/WorkspaceId"
       - $ref: "#/components/parameters/ClassId"
     post:
-      summary: Issue certificates for the rows (issuer or owner)
+      summary: Issue certificates for the class (issuer or owner)
       description: >-
-        Retrying with the same Idempotency-Key and body returns the same job and finishes
-        any rows still pending, without creating a second certificate for a row. The same key with a different body returns 409.
-      parameters:
-        - name: Idempotency-Key
-          in: header
-          required: true
-          schema: { type: string, format: uuid }
+        Every waiting student must be confirmed. Each student gets one
+        certificate and one queued render. A class has one job, so a retry
+        returns it and queues only what is unfinished.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: false
-              required: [templateId, templateVersion, parentConsent, rows]
+              required: [consent, consentVersion]
               properties:
-                templateId: { type: string, maxLength: 64 }
-                templateVersion: { type: integer, minimum: 1 }
-                parentConsent: { type: boolean, const: true }
-                rows: { $ref: "#/components/schemas/Rows" }
+                consent: { type: boolean, const: true }
+                consentVersion:
+                  type: string
+                  const: "2026-12-27"
+                  description: >-
+                    The consent text the issuer accepted: parents agreed to a
+                    public verify page with given name and initial.
       responses:
-        "202": { $ref: "#/components/responses/Created" }
+        "201":
+          description: Job queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobId, total]
+                properties:
+                  jobId: { type: string }
+                  total: { type: integer, minimum: 1 }
         default: { $ref: "#/components/responses/Error" }
 
   /workspaces/{workspaceId}/issue-jobs/{jobId}:

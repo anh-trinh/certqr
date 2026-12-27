@@ -28,3 +28,31 @@ export interface ClassRepository {
   // Erases the names and the link, keeps the ID and status "removed".
   removeStudent(classId: string, studentId: string): Promise<void>;
 }
+
+export interface IssueJob {
+  id: string;
+  workspaceId: string;
+  classId: string;
+}
+
+export interface JobTask {
+  certificateId: string;
+  state: "pending" | "done" | "failed";
+}
+
+export interface IssueRepository {
+  // A class has one job: returns the one it has, else records this one.
+  startJob(
+    workspaceId: string,
+    classId: string,
+    job: { jobId: string; consentVersion: string; by: string; at: string },
+  ): Promise<string>;
+  // Moves a confirmed student to its certificate ID and adds the task. Does
+  // nothing if the student changed or moved since it was read.
+  assign(job: IssueJob, student: Student, certificateId: string): Promise<void>;
+  tasks(jobId: string): Promise<JobTask[]>;
+}
+
+export type IssueQueue = (
+  messages: { jobId: string; certificateId: string }[],
+) => Promise<void>;

@@ -20,6 +20,10 @@ const RENDER_ENTRY = fileURLToPath(
 const ZONES = [`${config.region}a`, `${config.region}b`];
 const MAX_CONCURRENT_RENDERS = 5;
 
+export function issueQueueName(environment: DeployEnvironment): string {
+  return `certqr-${environment}-issue`;
+}
+
 // A fixed name, so the measurement script can find the function.
 export function renderFunctionName(environment: DeployEnvironment): string {
   return `certqr-${environment}-render`;

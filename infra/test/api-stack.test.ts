@@ -14,6 +14,7 @@ vi.stubEnv("APP_URL", "https://app.example.test");
 vi.stubEnv("TEMPLATES_BUCKET", "certqr-test-templates");
 vi.stubEnv("FILES_BUCKET", "certqr-test-files");
 vi.stubEnv("RENDER_FUNCTION", "certqr-test-render");
+vi.stubEnv("ISSUE_QUEUE_URL", "https://sqs.example.test/certqr-test-issue");
 const { routes: handled } = await import("../../services/api/src/api.ts");
 vi.unstubAllEnvs();
 
@@ -67,6 +68,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
         "POST /api/invites/accept",
         "POST /api/workspaces",
         "POST /api/workspaces/{workspaceId}/classes",
+        "POST /api/workspaces/{workspaceId}/classes/{classId}/issue",
         "POST /api/workspaces/{workspaceId}/classes/{classId}/students",
         "POST /api/workspaces/{workspaceId}/invites",
         "POST /api/workspaces/{workspaceId}/templates",
@@ -116,6 +118,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
           TEMPLATES_BUCKET: `certqr-${environment}-templates-${config.account}`,
           FILES_BUCKET: `certqr-${environment}-files-${config.account}`,
           RENDER_FUNCTION: `certqr-${environment}-render`,
+          ISSUE_QUEUE_URL: expect.anything(),
           // The distribution's address, imported from the edge stack.
           APP_URL: expect.objectContaining({ "Fn::Join": expect.anything() }),
           USER_INFO_URL: `https://${domainPrefix}.auth.ap-southeast-2.amazoncognito.com/oauth2/userInfo`,
@@ -137,16 +140,17 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
         "dynamodb:PutItem",
         "dynamodb:Query",
         "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
       ],
       "dynamodb:Query",
       ["s3:GetObject", "s3:PutObject"],
       "s3:GetObject",
       "s3:GetObject",
       "lambda:InvokeFunction",
+      "sqs:SendMessage",
     ]);
-    const [table, index, saved, library, previews, render] = statements.map(
-      (statement) => JSON.stringify(statement.Resource),
-    );
+    const [table, index, saved, library, previews, render, queue] =
+      statements.map((statement) => JSON.stringify(statement.Resource));
     expect(table).toContain(`:table/certqr-${environment}-main"`);
     expect(index).toContain(`:table/certqr-${environment}-main/index/GSI1"`);
     // Saved versions are written and read; nothing else is written here.
@@ -164,6 +168,8 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
     // This one function, not a wildcard.
     expect(render).toContain(`:function:certqr-${environment}-render"`);
     expect(render).not.toContain("*");
+    expect(queue).toContain(`:certqr-${environment}-issue"`);
+    expect(queue).not.toContain("*");
   });
 
   test("keeps the function logs for 30 days in a group of its own", () => {

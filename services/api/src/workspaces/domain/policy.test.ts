@@ -72,7 +72,7 @@ const OPERATIONS: Record<string, Action | "caller"> = {
   [`DELETE ${CLASS}/students/{studentId}`]: "students:edit",
   [`PUT ${CLASS}/students/{studentId}/confirmation`]: "rows:check",
   [`DELETE ${CLASS}/students/{studentId}/confirmation`]: "rows:check",
-  [`POST ${CLASS}/issue-jobs`]: "certificates:issue",
+  [`POST ${CLASS}/issue`]: "certificates:issue",
   [`GET ${CLASS}/certificates`]: "certificates:list",
   [`POST ${WS}/certificates/{certificateId}/revoke`]: "certificates:revoke",
   [`GET ${WS}/issue-jobs/{jobId}`]: "jobs:read",
