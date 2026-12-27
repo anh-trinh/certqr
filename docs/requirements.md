@@ -65,11 +65,11 @@ ASVS: V1.3.1, V1.3.4, V1.3.5, V1.3.6, V2.2.1, V2.2.2, V5.2.1
 
 As an issuer, I paste a class list from a spreadsheet.
 
-Given rows of name and Scratch link, when I paste, then each row shows the project title and author from Scratch, and rows with an unshared project or an author mismatch are flagged before issue.
+Given rows of name, Scratch link and project title, when I paste, then each row keeps what I typed, and a row with a link cannot be issued until I have opened its player and confirmed that the project is shared and belongs to the student. Nothing is looked up from Scratch ([ADR 0021](decisions/0021-no-automated-access-to-scratch.md)).
 
 ASVS: V1.2.2, V1.3.6, V2.2.1, V2.2.2, V2.2.3, V2.3.2, V14.2.3, V16.5.2
 
-**Abuse case, oversized paste:** someone pastes thousands of rows to exhaust the API or to send a flood of requests to Scratch.
+**Abuse case, oversized paste:** someone pastes thousands of rows to exhaust the API.
 
 **Abuse case, foreign Scratch project:** a row links to a project that another person made, so the certificate credits the child with work that is not theirs.
 
@@ -154,6 +154,6 @@ Neither source below has been checked by the operator yet. Nothing in this docum
 
 ### Scratch Terms of Service
 
-**Status:** not checked. Read the [Scratch Terms of Service](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000219182) for any ban on automated access to the API.
+**Status:** checked on 26 December 2026. The [Scratch Terms of Service](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000219182) dated 22 January 2026 forbid automated access (11.6) and automatic extraction of data (11.13), and do not mention embedding.
 
-**If restrictive:** US-05 could not read the project title and author from Scratch, so it could not flag unshared projects or author mismatches. The teacher would have to check them by hand, and the foreign Scratch project abuse case would lose its automated control. US-07 would need review if the terms also limit the embed.
+**Effect:** titles are typed, and unshared projects and author mismatches are checked by a person ([ADR 0021](decisions/0021-no-automated-access-to-scratch.md)). The foreign Scratch project abuse case has no automated control. US-07 keeps the embed.
