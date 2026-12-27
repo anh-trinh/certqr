@@ -9,6 +9,7 @@ import type {
   ClassRepository,
   IssueQueue,
   IssueRepository,
+  JobTask,
 } from "./domain/repository.ts";
 import { pathId } from "./path-id.ts";
 
@@ -70,6 +71,27 @@ export function issueRoutes({
     return new Created({ jobId: id, total: tasks.length });
   };
 
-  const root = "/api/workspaces/{workspaceId}/classes";
-  return { [`POST ${root}/{classId}/issue`]: issue };
+  const status: Route = async (event) => {
+    const { workspaceId } = await guard(event, "jobs:read");
+    const jobId = pathId(event, "jobId");
+    if ((await issues.jobWorkspace(jobId)) !== workspaceId) {
+      throw new DomainError("not-found");
+    }
+    const tasks = await issues.tasks(jobId);
+    const count = (state: JobTask["state"]) =>
+      tasks.filter((task) => task.state === state).length;
+    return {
+      jobId,
+      total: tasks.length,
+      pending: count("pending"),
+      done: count("done"),
+      failed: count("failed"),
+    };
+  };
+
+  const root = "/api/workspaces/{workspaceId}";
+  return {
+    [`POST ${root}/classes/{classId}/issue`]: issue,
+    [`GET ${root}/issue-jobs/{jobId}`]: status,
+  };
 }

@@ -14,8 +14,8 @@ One DynamoDB table, `certqr-<environment>-main`, with keys `PK` and `SK` and one
 | Class              | `WS#<ws>`            | `CLASS#<class>`   |              |                             | class name, teacher name, issue date, template ID and version, status (`active`, `deleting`), issue job ID, consent text version, who consented and when |
 | Certificate        | `CLASS#<class>`      | `CERT#<cert>`     |              |                             | given name, family name, Scratch link, project title, status (`pending`, `issued`, `revoked`, `removed`), issuedAt, hash                                 |
 | Certificate lookup | `CERT#<cert>`        | `META`            |              |                             | ws, class                                                                                                                                                |
-| Issue job          | `JOB#<job>`          | `META`            |              |                             | ws, class, createdAt (TTL)                                                                                                                               |
-| Render task        | `JOB#<job>`          | `CERT#<cert>`     |              |                             | state, attempts, startedAt, finishedAt (TTL)                                                                                                             |
+| Issue job          | `JOB#<job>`          | `META`            |              |                             | ws, class, createdAt                                                                                                                                     |
+| Render task        | `JOB#<job>`          | `CERT#<cert>`     |              |                             | state (`pending`, `done`, `failed`), errorCode, finishedAt                                                                                               |
 
 An invite is pending while it has `GSI1PK`: accepting or revoking it removes both index keys. DynamoDB deletes it some time after `expiresAt`, so reads check the time as well.
 

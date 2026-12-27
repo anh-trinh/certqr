@@ -578,9 +578,21 @@ paths:
       - $ref: "#/components/parameters/WorkspaceId"
       - { name: jobId, in: path, required: true, schema: { type: string } }
     get:
-      summary: Job status and download links
+      summary: Certificate counts of an issue job (issuer or owner)
       responses:
-        "200": { $ref: "#/components/responses/Object" }
+        "200":
+          description: Counts by status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobId, total, pending, done, failed]
+                properties:
+                  jobId: { type: string }
+                  total: { type: integer }
+                  pending: { type: integer }
+                  done: { type: integer }
+                  failed: { type: integer }
         default: { $ref: "#/components/responses/Error" }
 
   /workspaces/{workspaceId}/classes/{classId}/certificates:

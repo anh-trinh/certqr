@@ -6,6 +6,7 @@ import {
 import { projectIdOf } from "../../../../services/api/src/classes/domain/parse.ts";
 import { useLoad, type Api } from "../api.ts";
 import { LoadProblem } from "../forms.tsx";
+import { IssueSection } from "./issue-section.tsx";
 import { readStudents, type ListedStudent } from "./loaders.ts";
 import { PasteStudents } from "./paste-students.tsx";
 import { ProjectCheck } from "./project-check.tsx";
@@ -98,6 +99,23 @@ function Notices({
   ) : null;
 }
 
+// Stays mounted while the list reloads, so the job progress is not lost.
+function IssueSlot({
+  api,
+  path,
+  students,
+  onIssued,
+}: {
+  api: Api;
+  path: string;
+  students: ListedStudent[] | null;
+  onIssued: () => void;
+}) {
+  if (students && !canIssue(students)) return null;
+  const classPath = path.replace(/\/students$/, "");
+  return <IssueSection api={api} path={classPath} onIssued={onIssued} />;
+}
+
 // Rendered only for people who may see names: the API refuses everyone else.
 export function StudentsSection({ api, path }: { api: Api; path: string }) {
   const [students, retry, reload] = useLoad(api, path, readStudents);
@@ -127,6 +145,14 @@ export function StudentsSection({ api, path }: { api: Api; path: string }) {
             <Readiness students={students.data} />
           </>
         ))}
+      {count.current !== null && count.current > 0 && (
+        <IssueSlot
+          api={api}
+          path={path}
+          students={students.state === "ready" ? students.data : null}
+          onIssued={reload}
+        />
+      )}
       {open && (
         <ProjectCheck
           key={open.id}

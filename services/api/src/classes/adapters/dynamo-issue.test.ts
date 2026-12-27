@@ -164,3 +164,20 @@ describe("tasks", () => {
     });
   });
 });
+
+describe("jobWorkspace", () => {
+  test("reads the workspace of a job", async () => {
+    const { issues, sent } = setup({ Item: { ws: { S: "w1" } } });
+
+    expect(await issues.jobWorkspace("j1")).toBe("w1");
+    expect(sent[0]?.input).toMatchObject({
+      Key: { PK: { S: "JOB#j1" }, SK: { S: "META" } },
+    });
+  });
+
+  test("is undefined for a job that does not exist", async () => {
+    const { issues } = setup({});
+
+    expect(await issues.jobWorkspace("j1")).toBeUndefined();
+  });
+});

@@ -199,6 +199,8 @@ export class ApiStack extends Stack {
     addRoute("ListClasses", GET, classes);
     addRoute("GetClass", GET, `${classes}/{classId}`);
     addRoute("IssueClass", POST, `${classes}/{classId}/issue`);
+    const jobs = "/api/workspaces/{workspaceId}/issue-jobs";
+    addRoute("GetIssueJob", GET, `${jobs}/{jobId}`);
     addRoute("ListStudents", GET, students);
     addRoute("AddStudents", POST, students);
     addRoute("EditStudent", PATCH, `${students}/{studentId}`);

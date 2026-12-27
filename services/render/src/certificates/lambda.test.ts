@@ -34,6 +34,7 @@ send.mockImplementation(async (command: unknown) => {
 
 vi.stubEnv("TEMPLATES_BUCKET", "templates-test");
 vi.stubEnv("FILES_BUCKET", "files-test");
+vi.stubEnv("TABLE_NAME", "table-test");
 // The folder that holds fonts/, as the bundle lays it out.
 vi.stubEnv(
   "LAMBDA_TASK_ROOT",
@@ -46,11 +47,11 @@ afterAll(() => {
 });
 
 test("reads and writes its buckets and keeps web security on", async () => {
-  const { key } = await handler({
+  const { key } = (await handler({
     templateKey: "library/pixel.html",
     values: {},
     format: "png",
-  });
+  })) as { key: string };
 
   expect(launched).toEqual([
     {
@@ -76,4 +77,12 @@ test("reads and writes its buckets and keeps web security on", async () => {
     Key: key,
     ContentType: "image/png",
   });
+});
+
+test("takes a queue event to the issue worker", async () => {
+  const result = await handler({
+    Records: [{ messageId: "m-1", body: "{}" }],
+  });
+
+  expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-1" }] });
 });

@@ -4,7 +4,11 @@ import { Match, Template } from "aws-cdk-lib/assertions";
 import { describe, expect, test, vi } from "vitest";
 import { AppStage } from "../lib/app-stage.ts";
 import { createApp } from "../lib/app.ts";
-import { DEPLOY_ENVIRONMENTS, type DeployEnvironment } from "../lib/config.ts";
+import {
+  config,
+  DEPLOY_ENVIRONMENTS,
+  type DeployEnvironment,
+} from "../lib/config.ts";
 
 // The other tests skip this bundle (vitest.config.mjs); here it is built.
 vi.stubEnv("CDK_CONTEXT_JSON", "{}");
@@ -42,15 +46,16 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       }
     });
 
-    test("has a gateway endpoint for S3 and no other", () => {
+    test("has gateway endpoints for S3 and DynamoDB and no other", () => {
       const endpoints = resourcesOf(template, "AWS::EC2::VPCEndpoint");
 
       expect(endpoints.map((found) => found.VpcEndpointType)).toEqual([
         "Gateway",
+        "Gateway",
       ]);
-      expect(JSON.stringify(endpoints.map((f) => f.ServiceName))).toContain(
-        ".s3",
-      );
+      const services = JSON.stringify(endpoints.map((f) => f.ServiceName));
+      expect(services).toContain(".s3");
+      expect(services).toContain(".dynamodb");
     });
 
     // A stolen browser must not reach a bucket of someone else.
@@ -64,7 +69,7 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       expect(s3).not.toContain('"Resource":"*"');
     });
 
-    test("lets traffic out only to the endpoint, on 443", () => {
+    test("lets traffic out only to the two endpoints, on 443", () => {
       const [group] = resourcesOf(template, "AWS::EC2::SecurityGroup");
       template.resourceCountIs("AWS::EC2::SecurityGroup", 1);
       template.resourceCountIs("AWS::EC2::SecurityGroupIngress", 0);
@@ -83,7 +88,16 @@ describe.each(DEPLOY_ENVIRONMENTS)(
           r.FromPort,
           r.ToPort,
         ]),
-      ).toEqual([["pl-6ca54005", undefined, undefined, "tcp", 443, 443]]);
+      ).toEqual(
+        Object.values(config.gatewayPrefixLists).map((id) => [
+          id,
+          undefined,
+          undefined,
+          "tcp",
+          443,
+          443,
+        ]),
+      );
     });
 
     test("runs the function inside that network with fixed limits", () => {
@@ -104,6 +118,7 @@ describe.each(DEPLOY_ENVIRONMENTS)(
           Variables: {
             TEMPLATES_BUCKET: `certqr-${environment}-templates-778355769242`,
             FILES_BUCKET: `certqr-${environment}-files-778355769242`,
+            TABLE_NAME: `certqr-${environment}-main`,
           },
         },
       });
@@ -112,7 +127,7 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       });
     });
 
-    test("may only read templates and write files", () => {
+    test("may only read templates, write files and update its items", () => {
       const statements = resourcesOf(template, "AWS::IAM::Policy").flatMap(
         (policy) => policy.PolicyDocument.Statement,
       );
@@ -120,6 +135,8 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       expect(statements.map((s) => s.Action)).toEqual([
         "s3:GetObject",
         "s3:PutObject",
+        "dynamodb:GetItem",
+        "dynamodb:UpdateItem",
         // What the Lambda service needs to poll the issue queue, no sending.
         [
           "sqs:ReceiveMessage",
@@ -129,22 +146,32 @@ describe.each(DEPLOY_ENVIRONMENTS)(
           "sqs:GetQueueAttributes",
         ],
       ]);
-      const [read, write] = statements.map((s) => JSON.stringify(s));
+      const [read, write, get, update] = statements.map((s) =>
+        JSON.stringify(s),
+      );
       expect(read).toContain("-templates-778355769242/library/*");
       expect(read).toContain("-templates-778355769242/workspace/*");
       expect(write).toContain("-files-778355769242/renders/*");
       expect(write).toContain("-files-778355769242/previews/*");
+      expect(write).toContain("-files-778355769242/certs/*");
       expect(write).not.toContain("-files-778355769242/*");
+      expect(get).toContain(`table/certqr-${environment}-main`);
+      expect(get).toContain(
+        '"dynamodb:LeadingKeys":["JOB#*","CLASS#*","WS#*"]',
+      );
+      // Never a workspace, class or template item.
+      expect(update).toContain('"dynamodb:LeadingKeys":["JOB#*","CLASS#*"]');
     });
 
     // The same scope on the endpoint: a stolen browser may not put anywhere else.
-    test("lets the endpoint write only under renders/ and previews/", () => {
+    test("lets the endpoint write only where the handler does", () => {
       const [s3] = resourcesOf(template, "AWS::EC2::VPCEndpoint").map((found) =>
         JSON.stringify(found.PolicyDocument),
       );
 
       expect(s3).toContain("-files-778355769242/renders/*");
       expect(s3).toContain("-files-778355769242/previews/*");
+      expect(s3).toContain("-files-778355769242/certs/*");
       expect(s3).not.toContain("-files-778355769242/*");
     });
 

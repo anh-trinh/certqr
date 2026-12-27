@@ -51,6 +51,7 @@ export interface IssueRepository {
   // nothing if the student changed or moved since it was read.
   assign(job: IssueJob, student: Student, certificateId: string): Promise<void>;
   tasks(jobId: string): Promise<JobTask[]>;
+  jobWorkspace(jobId: string): Promise<string | undefined>;
 }
 
 export type IssueQueue = (

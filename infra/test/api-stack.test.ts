@@ -61,6 +61,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
         "GET /api/workspaces/{workspaceId}/classes/{classId}",
         "GET /api/workspaces/{workspaceId}/classes/{classId}/students",
         "GET /api/workspaces/{workspaceId}/invites",
+        "GET /api/workspaces/{workspaceId}/issue-jobs/{jobId}",
         "GET /api/workspaces/{workspaceId}/members",
         "GET /api/workspaces/{workspaceId}/templates",
         "GET /api/workspaces/{workspaceId}/templates/{templateId}/versions/{version}",

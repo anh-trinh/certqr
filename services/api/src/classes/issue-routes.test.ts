@@ -19,6 +19,7 @@ const OTHER = "22222222-2222-4222-8222-222222222222";
 const CLASS = "44444444-4444-4444-8444-444444444444";
 const JOB = "77777777-7777-4777-8777-777777777777";
 const ROUTE = "POST /api/workspaces/{workspaceId}/classes/{classId}/issue";
+const STATUS = "GET /api/workspaces/{workspaceId}/issue-jobs/{jobId}";
 const CONSENT = { consent: true, consentVersion: CONSENT_VERSION };
 
 const student = (id: string, over: Partial<Student> = {}): Student => ({
@@ -62,6 +63,8 @@ function setup(rows: Student[], role: Role = "issuer") {
       return Promise.resolve();
     },
     tasks: () => Promise.resolve([...tasks.values()]),
+    jobWorkspace: (jobId) =>
+      Promise.resolve(jobId === JOB ? WORKSPACE : undefined),
   };
   const queue: IssueQueue = (messages) => {
     sent.push(...messages);
@@ -110,7 +113,30 @@ function setup(rows: Student[], role: Role = "issuer") {
   };
   const finish = (certificateId: string) =>
     tasks.set(certificateId, { certificateId, state: "done" });
-  return { issue, finish, sent, consents, students: () => students };
+  const status = async (jobId = JOB, workspaceId = WORKSPACE) => {
+    const response = await handler(
+      eventFor(STATUS, {
+        sub: "sub-kim",
+        pathParameters: { workspaceId, jobId },
+      }),
+      fakeContext,
+    );
+    return {
+      status: response.statusCode,
+      body: JSON.parse(response.body ?? "null") as unknown,
+    };
+  };
+  const fail = (certificateId: string) =>
+    tasks.set(certificateId, { certificateId, state: "failed" });
+  return {
+    issue,
+    status,
+    finish,
+    fail,
+    sent,
+    consents,
+    students: () => students,
+  };
 }
 
 beforeEach(() => {
@@ -208,5 +234,39 @@ describe("issuing a class", () => {
 
     expect((await issue(CONSENT, OTHER)).status).toBe(404);
     expect(sent).toEqual([]);
+  });
+});
+
+describe("reading a job", () => {
+  test("counts the certificates by state", async () => {
+    const { issue, status, finish, fail } = setup([
+      student("s1"),
+      student("s2"),
+      student("s3"),
+    ]);
+    await issue();
+    finish("A".repeat(26));
+    fail("B".repeat(26));
+
+    expect(await status()).toEqual({
+      status: 200,
+      body: { jobId: JOB, total: 3, pending: 1, done: 1, failed: 1 },
+    });
+  });
+
+  test.each([
+    ["a job that does not exist", CLASS, WORKSPACE],
+    ["a job of another workspace", JOB, OTHER],
+    ["an ID that is not a UUID", "x", WORKSPACE],
+  ])("does not find %s", async (_case, jobId, workspaceId) => {
+    const { status } = setup([student("s1")]);
+
+    expect((await status(jobId, workspaceId)).status).toBe(404);
+  });
+
+  test("refuses a viewer", async () => {
+    const { status } = setup([student("s1")], "viewer");
+
+    expect((await status()).status).toBe(403);
   });
 });

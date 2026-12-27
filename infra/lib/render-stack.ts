@@ -14,7 +14,11 @@ import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
 import { NodejsFunction, OutputFormat } from "aws-cdk-lib/aws-lambda-nodejs";
 import type { Construct } from "constructs";
 import { config, type DeployEnvironment } from "./config.ts";
-import { filesBucketNameFor, templatesBucketNameFor } from "./data-stack.ts";
+import {
+  filesBucketNameFor,
+  tableNameFor,
+  templatesBucketNameFor,
+} from "./data-stack.ts";
 
 const RENDER_ENTRY = fileURLToPath(
   new URL("../../services/render/src/certificates/lambda.ts", import.meta.url),
@@ -33,9 +37,8 @@ export function renderFunctionName(environment: DeployEnvironment): string {
   return `certqr-${environment}-render`;
 }
 
-// The renderer draws hostile HTML, so its network reaches S3 and nothing else
-// (docs/threat-model.md, T01). No NAT, no interface endpoint. The job card adds
-// DynamoDB, with its endpoint and grant, when something calls it.
+// The renderer draws hostile HTML, so its network reaches S3
+// and DynamoDB only (docs/threat-model.md, T01). No NAT, no interface endpoint.
 export class RenderStack extends Stack {
   override get availabilityZones(): string[] {
     return ZONES;
@@ -65,13 +68,34 @@ export class RenderStack extends Stack {
       }),
       new iam.PolicyStatement({
         actions: ["s3:PutObject"],
-        // Only where the handler writes; both prefixes expire after a day, and
-        // anything kept longer lives elsewhere.
+        // Only where the handler writes; renders/ and previews/ expire after a
+        // day, certs/ is kept.
         resources: [
           objectArn(files, "renders/*"),
           objectArn(files, "previews/*"),
+          objectArn(files, "certs/*"),
         ],
       }),
+    ];
+    // TransactWriteItems is authorised as UpdateItem; no scan, query or put.
+    const tableName = tableNameFor(environment);
+    const onItems = (action: string, keys: string[]) =>
+      new iam.PolicyStatement({
+        actions: [action],
+        resources: [
+          this.formatArn({
+            service: "dynamodb",
+            resource: "table",
+            resourceName: tableName,
+          }),
+        ],
+        conditions: {
+          "ForAllValues:StringLike": { "dynamodb:LeadingKeys": keys },
+        },
+      });
+    const tableAllowed = [
+      onItems("dynamodb:GetItem", ["JOB#*", "CLASS#*", "WS#*"]),
+      onItems("dynamodb:UpdateItem", ["JOB#*", "CLASS#*"]),
     ];
 
     const vpc = new ec2.Vpc(this, "Vpc", {
@@ -85,7 +109,18 @@ export class RenderStack extends Stack {
         },
       ],
     });
-    this.addS3Endpoint(vpc, allowed);
+    this.addGatewayEndpoint(
+      vpc,
+      "S3",
+      ec2.GatewayVpcEndpointAwsService.S3,
+      allowed,
+    );
+    this.addGatewayEndpoint(
+      vpc,
+      "DynamoDb",
+      ec2.GatewayVpcEndpointAwsService.DYNAMODB,
+      tableAllowed,
+    );
     // The cast: aws-cdk-lib's types do not allow exactOptionalPropertyTypes.
     const network = vpc as ec2.IVpc;
 
@@ -94,10 +129,12 @@ export class RenderStack extends Stack {
       allowAllOutbound: false,
       description: "Render function: the S3 endpoint only",
     });
-    securityGroup.addEgressRule(
-      ec2.Peer.prefixList(config.gatewayPrefixLists.s3),
-      ec2.Port.tcp(443),
-    );
+    for (const prefixList of Object.values(config.gatewayPrefixLists)) {
+      securityGroup.addEgressRule(
+        ec2.Peer.prefixList(prefixList),
+        ec2.Port.tcp(443),
+      );
+    }
 
     const handler = new NodejsFunction(this, "RenderFunction", {
       functionName: renderFunctionName(environment),
@@ -115,7 +152,11 @@ export class RenderStack extends Stack {
       vpc: network,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
       securityGroups: [securityGroup],
-      environment: { TEMPLATES_BUCKET: templates, FILES_BUCKET: files },
+      environment: {
+        TEMPLATES_BUCKET: templates,
+        FILES_BUCKET: files,
+        TABLE_NAME: tableName,
+      },
       bundling: {
         format: OutputFormat.ESM,
         // Installed, not bundled: Chromium is read from the package's files.
@@ -129,7 +170,9 @@ export class RenderStack extends Stack {
         },
       },
     });
-    for (const statement of allowed) handler.addToRolePolicy(statement);
+    for (const statement of [...allowed, ...tableAllowed]) {
+      handler.addToRolePolicy(statement);
+    }
     this.addIssueQueue(handler, environment);
   }
 
@@ -173,16 +216,21 @@ export class RenderStack extends Stack {
     );
   }
 
-  private addS3Endpoint(vpc: ec2.Vpc, allowed: iam.PolicyStatement[]): void {
-    const endpoint = vpc.addGatewayEndpoint("S3", {
-      service: ec2.GatewayVpcEndpointAwsService.S3,
-    });
+  private addGatewayEndpoint(
+    vpc: ec2.Vpc,
+    id: string,
+    service: ec2.GatewayVpcEndpointAwsService,
+    allowed: iam.PolicyStatement[],
+  ): void {
+    const endpoint = vpc.addGatewayEndpoint(id, { service });
     for (const statement of allowed) {
       endpoint.addToPolicy(
         new iam.PolicyStatement({
           principals: [new iam.AnyPrincipal()],
           actions: statement.actions,
           resources: statement.resources,
+          // As on the role, so the endpoint is no wider.
+          conditions: statement.conditions,
         }),
       );
     }

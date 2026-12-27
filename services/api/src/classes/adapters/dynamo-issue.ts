@@ -1,5 +1,6 @@
 import {
   ConditionalCheckFailedException,
+  GetItemCommand,
   PutItemCommand,
   TransactionCanceledException,
   TransactWriteItemsCommand,
@@ -120,6 +121,15 @@ export function dynamoIssue(
           error.CancellationReasons?.[0]?.Code === "ConditionalCheckFailed";
         if (!moved) throw error;
       }
+    },
+    async jobWorkspace(jobId) {
+      const { Item } = await client.send(
+        new GetItemCommand({
+          TableName: table,
+          Key: key(`JOB#${jobId}`, "META"),
+        }),
+      );
+      return Item && text(Item, "ws");
     },
     async tasks(jobId) {
       const items = await queryAll(client, {
