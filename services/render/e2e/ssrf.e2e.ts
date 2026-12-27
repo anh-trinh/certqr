@@ -126,6 +126,19 @@ for (const [what, template] of reaching) {
   });
 }
 
+// A refused navigation must leave the page alone: an error page in its place
+// is drawn instead of the certificate, and swapping pages mid-draw can hang.
+test("draws the certificate after refusing a meta refresh", async () => {
+  const body = '<body style="background:#0f0">CERTIFICATE</body>';
+  const plain = await draw(body);
+
+  const { bytes } = await draw(
+    `<meta http-equiv="refresh" content="0;${canary}/f">${body}`,
+  );
+
+  expect(bytes).toEqual(plain.bytes);
+});
+
 test("counts the metadata request it refused", async () => {
   const { blocked } = await draw(
     '<img src="http://169.254.169.254/latest/meta-data/">',

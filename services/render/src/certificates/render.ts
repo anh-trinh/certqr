@@ -96,9 +96,14 @@ async function lockDown(page: Page, onBlocked: () => void): Promise<void> {
   page.on("request", (request: HTTPRequest) => {
     const isData = request.url().startsWith("data:");
     if (!isData) onBlocked();
+    // "aborted" leaves the page as it is. The default reason puts an error page
+    // where a refused navigation was headed, in place of the certificate, and
+    // the swap can hang a draw in progress.
     // It fails only for a page already closed. A request left open would
     // instead time out the load, which does surface.
-    void (isData ? request.continue() : request.abort()).catch(() => undefined);
+    void (isData ? request.continue() : request.abort("aborted")).catch(
+      () => undefined,
+    );
   });
 }
 
