@@ -47,7 +47,8 @@ test(
 
     const toScratch: string[] = [];
     page.on("request", (sent) => {
-      if (new URL(sent.url()).hostname.endsWith("scratch.mit.edu")) {
+      const { hostname } = new URL(sent.url());
+      if (/(^|\.)scratch\.mit\.edu$/.test(hostname)) {
         toScratch.push(sent.url());
       }
     });
