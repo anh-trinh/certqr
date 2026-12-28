@@ -232,9 +232,9 @@ export class RenderStack extends Stack {
         new iam.PolicyStatement({
           principals: [new iam.AnyPrincipal()],
           actions: statement.actions,
+          // No conditions: EC2 refuses "JOB#*" here, as it wants six characters
+          // beside a wildcard. The key limit stays on the role.
           resources: statement.resources,
-          // As on the role, so the endpoint is no wider.
-          conditions: statement.conditions,
         }),
       );
     }

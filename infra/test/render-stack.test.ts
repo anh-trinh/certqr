@@ -175,6 +175,25 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       expect(s3).not.toContain("-files-778355769242/*");
     });
 
+    // EC2 refuses a condition value such as "JOB#*" in an endpoint policy, which
+    // failed the deployment. The key limit is on the role (tested above).
+    test("limits the DynamoDB endpoint to two actions on our table", () => {
+      const [, dynamo] = resourcesOf(template, "AWS::EC2::VPCEndpoint").map(
+        (found) => found.PolicyDocument.Statement,
+      );
+
+      expect(dynamo.map((s: { Action: string }) => s.Action)).toEqual([
+        "dynamodb:GetItem",
+        "dynamodb:UpdateItem",
+      ]);
+      for (const statement of dynamo) {
+        expect(statement.Condition).toBeUndefined();
+        expect(JSON.stringify(statement.Resource)).toContain(
+          `table/certqr-${environment}-main`,
+        );
+      }
+    });
+
     test("queues renders with a dead-letter queue after three attempts", () => {
       template.resourceCountIs("AWS::SQS::Queue", 2);
       template.hasResourceProperties("AWS::SQS::Queue", {

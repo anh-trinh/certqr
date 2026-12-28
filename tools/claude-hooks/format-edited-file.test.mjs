@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
@@ -37,7 +43,8 @@ test("skips a missing file path", () => {
 
 test("exits 0 and reports the cause when Prettier is not installed", () => {
   // A copy in a temporary project has no node_modules to resolve from.
-  const root = mkdtempSync(path.join(tmpdir(), "format-hook-"));
+  // The script sees real paths, and the macOS temporary folder is a symlink.
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "format-hook-")));
   try {
     const script = path.join(root, "tools", "claude-hooks", "hook.mjs");
     mkdirSync(path.dirname(script), { recursive: true });
