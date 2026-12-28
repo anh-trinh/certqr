@@ -76,6 +76,7 @@ const OPERATIONS: Record<string, Action | "caller"> = {
   [`GET ${CLASS}/certificates`]: "certificates:list",
   [`POST ${WS}/certificates/{certificateId}/revoke`]: "certificates:revoke",
   [`GET ${WS}/issue-jobs/{jobId}`]: "jobs:read",
+  [`GET ${WS}/issue-jobs/{jobId}/downloads`]: "certificates:list",
 };
 
 function operationsInSpec(): string[] {

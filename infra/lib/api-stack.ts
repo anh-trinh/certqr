@@ -127,6 +127,16 @@ export class ApiStack extends Stack {
         resources: [objectArn(filesBucket, "previews/*")],
       }),
     );
+    // To sign 5-minute download links for issued files and class PDFs.
+    handler.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["s3:GetObject"],
+        resources: [
+          objectArn(filesBucket, "certs/*"),
+          objectArn(filesBucket, "classes/*"),
+        ],
+      }),
+    );
     // The render function by name, so this stack does not depend on its stack.
     handler.addToRolePolicy(
       new iam.PolicyStatement({
@@ -201,6 +211,7 @@ export class ApiStack extends Stack {
     addRoute("IssueClass", POST, `${classes}/{classId}/issue`);
     const jobs = "/api/workspaces/{workspaceId}/issue-jobs";
     addRoute("GetIssueJob", GET, `${jobs}/{jobId}`);
+    addRoute("GetDownloads", GET, `${jobs}/{jobId}/downloads`);
     addRoute("ListStudents", GET, students);
     addRoute("AddStudents", POST, students);
     addRoute("EditStudent", PATCH, `${students}/{studentId}`);

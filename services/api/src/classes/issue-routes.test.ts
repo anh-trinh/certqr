@@ -20,6 +20,7 @@ const CLASS = "44444444-4444-4444-8444-444444444444";
 const JOB = "77777777-7777-4777-8777-777777777777";
 const ROUTE = "POST /api/workspaces/{workspaceId}/classes/{classId}/issue";
 const STATUS = "GET /api/workspaces/{workspaceId}/issue-jobs/{jobId}";
+const DOWNLOADS = `${STATUS}/downloads`;
 const CONSENT = { consent: true, consentVersion: CONSENT_VERSION };
 
 const student = (id: string, over: Partial<Student> = {}): Student => ({
@@ -41,6 +42,9 @@ function setup(rows: Student[], role: Role = "issuer") {
   const sent: unknown[] = [];
   const consents: unknown[] = [];
   const assigned: unknown[] = [];
+  let pdf: { queuedAt?: string; readyAt?: string; bytes?: number } = {};
+  const claims: string[][] = [];
+  let queueDown = false;
 
   const classes: Pick<ClassRepository, "find" | "listStudents"> = {
     find: (workspaceId, classId) =>
@@ -54,6 +58,7 @@ function setup(rows: Student[], role: Role = "issuer") {
   const issues: IssueRepository = {
     startJob: (_workspaceId, _classId, job) => {
       consents.push(job);
+      pdf = {};
       jobOfClass ??= job.jobId;
       return Promise.resolve(jobOfClass);
     },
@@ -68,10 +73,30 @@ function setup(rows: Student[], role: Role = "issuer") {
     tasks: () => Promise.resolve([...tasks.values()]),
     job: (jobId) =>
       Promise.resolve(
-        jobId === JOB ? { workspaceId: WORKSPACE, queuedAt } : undefined,
+        jobId === JOB
+          ? {
+              workspaceId: WORKSPACE,
+              classId: CLASS,
+              queuedAt,
+              ...(pdf.queuedAt && { pdfQueuedAt: pdf.queuedAt }),
+              ...(pdf.readyAt && { pdfReadyAt: pdf.readyAt }),
+              ...(pdf.bytes && { pdfBytes: pdf.bytes }),
+            }
+          : undefined,
       ),
+    claimPdf: (_jobId, certificateIds, at) => {
+      if (pdf.queuedAt) return Promise.resolve(false);
+      pdf.queuedAt = at;
+      claims.push(certificateIds);
+      return Promise.resolve(true);
+    },
+    releasePdf: () => {
+      pdf = {};
+      return Promise.resolve();
+    },
   };
   const queue: IssueQueue = (messages) => {
+    if (queueDown) return Promise.reject(new Error("queue is down"));
     sent.push(...messages);
     return Promise.resolve();
   };
@@ -95,6 +120,8 @@ function setup(rows: Student[], role: Role = "issuer") {
             Promise.resolve(workspaceId === WORKSPACE ? member : undefined),
         },
         logger,
+        link: (fileKey, fileName) =>
+          Promise.resolve(`https://signed.test/${fileKey}?as=${fileName}`),
         newId: () => JOB,
         newCertificateId: () => certificateIds.shift() ?? "D".repeat(26),
         now: () => new Date("2026-12-27T01:00:00.000Z"),
@@ -116,11 +143,19 @@ function setup(rows: Student[], role: Role = "issuer") {
       body: JSON.parse(response.body ?? "null") as unknown,
     };
   };
-  const finish = (certificateId: string) =>
-    tasks.set(certificateId, { certificateId, state: "done" });
-  const status = async (jobId = JOB, workspaceId = WORKSPACE) => {
+  const finish = (certificateId: string) => {
+    tasks.set(certificateId, { certificateId, state: "done", bytes: 2048 });
+    students = students.map((s) =>
+      s.id === certificateId ? { ...s, status: "issued" } : s,
+    );
+  };
+  const status = async (
+    jobId = JOB,
+    workspaceId = WORKSPACE,
+    route = STATUS,
+  ) => {
     const response = await handler(
-      eventFor(STATUS, {
+      eventFor(route, {
         sub: "sub-kim",
         pathParameters: { workspaceId, jobId },
       }),
@@ -134,7 +169,20 @@ function setup(rows: Student[], role: Role = "issuer") {
   const fail = (certificateId: string) =>
     tasks.set(certificateId, { certificateId, state: "failed" });
   const queuedSince = (at: string) => void (queuedAt = at);
+  const downloads = (workspaceId = WORKSPACE) =>
+    status(JOB, workspaceId, DOWNLOADS);
+  const pdfStored = () => {
+    pdf.readyAt = "2026-12-27T01:00:00.000Z";
+    pdf.bytes = 9000;
+  };
+  const pdfQueuedSince = (at: string) => void (pdf.queuedAt = at);
+  const breakQueue = (down: boolean) => void (queueDown = down);
   return {
+    downloads,
+    pdfStored,
+    pdfQueuedSince,
+    breakQueue,
+    claims,
     queuedSince,
     issue,
     status,
@@ -258,7 +306,14 @@ describe("reading a job", () => {
 
     expect(await status()).toEqual({
       status: 200,
-      body: { jobId: JOB, total: 3, pending: 1, done: 1, failed: 1 },
+      body: {
+        jobId: JOB,
+        total: 3,
+        pending: 1,
+        done: 1,
+        failed: 1,
+        pdf: "none",
+      },
     });
   });
 
@@ -301,4 +356,129 @@ test("records each issuer's consent with the students they add", async () => {
       at: "2026-12-27T01:00:00.000Z",
     },
   ]);
+});
+
+const A = "A".repeat(26);
+const B = "B".repeat(26);
+
+async function finishedClass(role: Role = "issuer") {
+  const job = setup(
+    [
+      student("s1", { givenName: "Đức", familyName: "Nguyễn" }),
+      student("s2", { givenName: "An", familyName: "Lê" }),
+    ],
+    role,
+  );
+  await job.issue();
+  job.finish(A);
+  job.finish(B);
+  job.sent.length = 0;
+  return job;
+}
+
+describe("the class PDF", () => {
+  test("is queued once, in name order, however often progress is read", async () => {
+    const { status, sent, claims } = await finishedClass();
+
+    const answers = await Promise.all([status(), status()]);
+    await status();
+
+    expect(answers[0]?.body).toMatchObject({ done: 2, pdf: "waiting" });
+    expect(sent).toEqual([{ jobId: JOB, classPdf: true }]);
+    expect(claims).toEqual([[B, A]]);
+  });
+
+  test("is not queued while a certificate is unfinished", async () => {
+    const { issue, status, finish, sent } = setup([
+      student("s1"),
+      student("s2"),
+    ]);
+    await issue();
+    finish(A);
+    sent.length = 0;
+
+    expect((await status()).body).toMatchObject({ pdf: "none" });
+    expect(sent).toEqual([]);
+  });
+
+  test("is queued by a later read when the first send fails", async () => {
+    const { status, sent, breakQueue } = await finishedClass();
+
+    breakQueue(true);
+    expect((await status()).status).toBe(500);
+    breakQueue(false);
+    await status();
+
+    expect(sent).toEqual([{ jobId: JOB, classPdf: true }]);
+  });
+
+  test("is ready once it is stored", async () => {
+    const { status, pdfStored } = await finishedClass();
+    await status();
+    pdfStored();
+
+    expect((await status()).body).toMatchObject({ pdf: "ready" });
+  });
+
+  test("counts as failed when nothing is stored in 15 minutes", async () => {
+    const { status, pdfQueuedSince } = await finishedClass();
+    await status();
+    pdfQueuedSince("2026-12-27T00:44:00.000Z");
+
+    expect((await status()).body).toMatchObject({ pdf: "failed" });
+  });
+});
+
+describe("downloads", () => {
+  test("gives 5-minute links named from the given name and initial", async () => {
+    const { downloads, status, pdfStored } = await finishedClass();
+    await status();
+    pdfStored();
+    const file = (key: string, fileName: string, bytes: number) => ({
+      url: `https://signed.test/${key}?as=${fileName}`,
+      fileName,
+      bytes,
+    });
+
+    expect(await downloads()).toEqual({
+      status: 200,
+      body: {
+        expiresAt: "2026-12-27T01:05:00.000Z",
+        pdf: file(`classes/${JOB}/class.pdf`, "class-certificates.pdf", 9000),
+        images: [
+          file(`certs/${B}.png`, "An-L.png", 2048),
+          file(`certs/${A}.png`, "Duc-N.png", 2048),
+        ],
+      },
+    });
+  });
+
+  test("gives only the finished files", async () => {
+    const { issue, downloads, finish } = setup([student("s1"), student("s2")]);
+    await issue();
+    finish(B);
+
+    expect((await downloads()).body).toMatchObject({
+      pdf: null,
+      images: [{ url: expect.stringContaining(B) as string }],
+    });
+  });
+
+  test.each(["viewer", "editor"] as const)("refuses a %s", async (role) => {
+    const { downloads } = setup([student("s1")], role);
+
+    expect((await downloads()).status).toBe(403);
+  });
+
+  test("lets an owner download", async () => {
+    const { downloads } = await finishedClass("owner");
+
+    expect((await downloads()).status).toBe(200);
+  });
+
+  test("does not find a job of another workspace", async () => {
+    const { downloads } = await finishedClass();
+
+    expect((await downloads(OTHER)).status).toBe(404);
+  });
 });

@@ -42,7 +42,7 @@ function classView({
 
 function studentView(student: Student) {
   const { id, givenName, familyName, scratchUrl, projectTitle } = student;
-  const { confirmation } = student;
+  const { confirmation, jobId } = student;
   return {
     id,
     givenName,
@@ -50,6 +50,8 @@ function studentView(student: Student) {
     scratchUrl,
     projectTitle,
     ...(confirmation && { confirmation }),
+    // So the page can find the class's downloads after a reload.
+    ...(jobId && { jobId }),
   };
 }
 

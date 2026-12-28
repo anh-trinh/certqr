@@ -62,6 +62,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
         "GET /api/workspaces/{workspaceId}/classes/{classId}/students",
         "GET /api/workspaces/{workspaceId}/invites",
         "GET /api/workspaces/{workspaceId}/issue-jobs/{jobId}",
+        "GET /api/workspaces/{workspaceId}/issue-jobs/{jobId}/downloads",
         "GET /api/workspaces/{workspaceId}/members",
         "GET /api/workspaces/{workspaceId}/templates",
         "GET /api/workspaces/{workspaceId}/templates/{templateId}/versions/{version}",
@@ -147,11 +148,19 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
       ["s3:GetObject", "s3:PutObject"],
       "s3:GetObject",
       "s3:GetObject",
+      "s3:GetObject",
       "lambda:InvokeFunction",
       "sqs:SendMessage",
     ]);
-    const [table, index, saved, library, previews, render, queue] =
+    const [table, index, saved, library, previews, issued, render, queue] =
       statements.map((statement) => JSON.stringify(statement.Resource));
+    // To sign download links: read only, the issued files and class PDFs.
+    expect(issued).toContain(
+      `:s3:::certqr-${environment}-files-${config.account}/certs/*"`,
+    );
+    expect(issued).toContain(
+      `:s3:::certqr-${environment}-files-${config.account}/classes/*"`,
+    );
     expect(table).toContain(`:table/certqr-${environment}-main"`);
     expect(index).toContain(`:table/certqr-${environment}-main/index/GSI1"`);
     // Saved versions are written and read; nothing else is written here.
@@ -162,7 +171,7 @@ describe.each(DEPLOY_ENVIRONMENTS)("%s api", (environment) => {
     expect(library).toContain(
       `:s3:::certqr-${environment}-templates-${config.account}/library/*"`,
     );
-    // Read only, and only the previews that expire: never an issued file.
+    // Read only, and only the previews that expire.
     expect(previews).toContain(
       `:s3:::certqr-${environment}-files-${config.account}/previews/*"`,
     );

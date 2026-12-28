@@ -10,7 +10,8 @@ export function sqsQueue(client: SQSClient, url: string): IssueQueue {
         new SendMessageBatchCommand({
           QueueUrl: url,
           Entries: messages.slice(start, start + BATCH).map((message) => ({
-            Id: message.certificateId,
+            Id:
+              "certificateId" in message ? message.certificateId : "class-pdf",
             MessageBody: JSON.stringify(message),
           })),
         }),

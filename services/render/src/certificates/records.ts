@@ -94,7 +94,7 @@ export function dynamoRecords(
     // Together, so a retry never sees an issued certificate on an open task.
     // shortcut: a class deleted mid-render leaves certs/<id>.png behind; the
     // erasure card must sweep that prefix after the job drains.
-    async issued(jobId, classId, certificateId, at) {
+    async issued(jobId, classId, certificateId, at, bytes) {
       await client.send(
         new TransactWriteItemsCommand({
           TransactItems: [
@@ -117,17 +117,58 @@ export function dynamoRecords(
                 TableName: table,
                 Key: key(`JOB#${jobId}`, `CERT#${certificateId}`),
                 UpdateExpression:
-                  "SET #state = :done, finishedAt = :at REMOVE errorCode",
-                ExpressionAttributeNames: { "#state": "state" },
+                  "SET #state = :done, finishedAt = :at, #bytes = :bytes REMOVE errorCode",
+                ExpressionAttributeNames: {
+                  "#state": "state",
+                  "#bytes": "bytes",
+                },
                 ExpressionAttributeValues: {
                   ":done": { S: "done" },
                   ":at": { S: at },
+                  ":bytes": { N: String(bytes) },
                 },
               },
             },
           ],
         }),
       );
+    },
+
+    async classPdf(jobId) {
+      const job = await get(`JOB#${jobId}`, "META");
+      const ids = job?.["pdfCertificates"]?.L;
+      if (!job || !ids || job["pdfReadyAt"]) return undefined;
+      const record = await get(
+        `WS#${text(job, "ws")}`,
+        `CLASS#${text(job, "classId")}`,
+      );
+      if (record?.["status"]?.S !== "active") return undefined;
+      return ids.map((id) => {
+        if (!id.S) throw new Error("class PDF list is not text");
+        return id.S;
+      });
+    },
+
+    async classPdfStored(jobId, at, bytes) {
+      // The claim is gone when the class was issued again meanwhile.
+      try {
+        await client.send(
+          new UpdateItemCommand({
+            TableName: table,
+            Key: key(`JOB#${jobId}`, "META"),
+            UpdateExpression: "SET pdfReadyAt = :at, pdfBytes = :bytes",
+            ConditionExpression: "attribute_exists(pdfQueuedAt)",
+            ExpressionAttributeValues: {
+              ":at": { S: at },
+              ":bytes": { N: String(bytes) },
+            },
+          }),
+        );
+      } catch (error) {
+        if ((error as Error).name !== "ConditionalCheckFailedException") {
+          throw error;
+        }
+      }
     },
 
     async failed(jobId, certificateId, errorCode, at) {

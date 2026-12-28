@@ -2,7 +2,10 @@ import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { expect, test } from "vitest";
 import { dynamoRecords } from "./records.ts";
 
-type Attributes = Record<string, { S?: string; N?: string }>;
+type Attributes = Record<
+  string,
+  { S?: string; N?: string; L?: { S: string }[] }
+>;
 
 const s = (value: string) => ({ S: value });
 
@@ -96,7 +99,13 @@ test("fails when the template version is missing", async () => {
 test("issues the certificate and finishes the task together", async () => {
   const { records, sent } = setup();
 
-  await records.issued("job-1", "class-1", "ID", "2026-12-27T01:00:00.000Z");
+  await records.issued(
+    "job-1",
+    "class-1",
+    "ID",
+    "2026-12-27T01:00:00.000Z",
+    2048,
+  );
 
   expect(sent.map((c) => c.name)).toEqual(["TransactWriteItemsCommand"]);
   expect(sent[0]!.input).toMatchObject({
@@ -107,7 +116,12 @@ test("issues the certificate and finishes the task together", async () => {
           ConditionExpression: "#status = :pending",
         },
       },
-      { Update: { Key: { PK: s("JOB#job-1"), SK: s("CERT#ID") } } },
+      {
+        Update: {
+          Key: { PK: s("JOB#job-1"), SK: s("CERT#ID") },
+          ExpressionAttributeValues: { ":bytes": { N: "2048" } },
+        },
+      },
     ],
   });
 });
@@ -134,4 +148,49 @@ test("ignores a failure for a task that is already done", async () => {
   await expect(
     records.failed("job-1", "ID", "TimeoutError", "2026-12-27T01:00:00Z"),
   ).resolves.toBeUndefined();
+});
+
+const claimed = {
+  ws: s("ws-1"),
+  classId: s("class-1"),
+  pdfQueuedAt: s("t0"),
+  pdfCertificates: { L: [s("B"), s("A")] },
+} as Attributes;
+
+test("lists the certificates of a claimed class PDF", async () => {
+  const { records } = setup(items({ "JOB#job-1|META": claimed }));
+
+  expect(await records.classPdf("job-1")).toEqual(["B", "A"]);
+});
+
+test.each([
+  ["the job is gone", { "JOB#job-1|META": undefined }],
+  ["nothing is claimed", {}],
+  [
+    "it is stored already",
+    { "JOB#job-1|META": { ...claimed, pdfReadyAt: s("t1") } },
+  ],
+  [
+    "the class is being deleted",
+    {
+      "JOB#job-1|META": claimed,
+      "WS#ws-1|CLASS#class-1": { status: s("deleting") },
+    },
+  ],
+])("builds no class PDF when %s", async (_, overrides) => {
+  const { records } = setup(items(overrides));
+
+  expect(await records.classPdf("job-1")).toBeUndefined();
+});
+
+test("marks the class PDF ready only while it is still claimed", async () => {
+  const { records, sent } = setup();
+
+  await records.classPdfStored("job-1", "t1", 9000);
+
+  expect(sent[0]?.input).toMatchObject({
+    Key: { PK: { S: "JOB#job-1" }, SK: { S: "META" } },
+    ConditionExpression: "attribute_exists(pdfQueuedAt)",
+    ExpressionAttributeValues: { ":at": { S: "t1" }, ":bytes": { N: "9000" } },
+  });
 });

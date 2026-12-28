@@ -69,14 +69,19 @@ export class RenderStack extends Stack {
           objectArn(templates, "workspace/*"),
         ],
       }),
+      // The one-page PDFs the class PDF is joined from.
+      new iam.PolicyStatement({
+        actions: ["s3:GetObject"],
+        resources: [objectArn(files, "certs/*.pdf")],
+      }),
       new iam.PolicyStatement({
         actions: ["s3:PutObject"],
-        // Only where the handler writes; renders/ and previews/ expire after a
-        // day, certs/ is kept.
+        // Only where the handler writes; each prefix has a lifecycle rule.
         resources: [
           objectArn(files, "renders/*"),
           objectArn(files, "previews/*"),
           objectArn(files, "certs/*"),
+          objectArn(files, "classes/*"),
         ],
       }),
     ];
