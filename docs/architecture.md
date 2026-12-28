@@ -59,7 +59,7 @@ flowchart TB
   sqs --> render
   render -- "gateway endpoint" --> files
   render -- "gateway endpoint" --> tpl
-  render -- "gateway endpoint: job status, added with the job card" --> ddb
+  render -- "gateway endpoint: job status" --> ddb
 ```
 
 ## Dynamic view: issue a class (US-06)
@@ -69,7 +69,7 @@ flowchart TB
 3. It writes the cert JSON, the signature and the static landing page to the public bucket, and a status file with a 5-minute cache lifetime, which meets the 10-minute revocation target in US-09.
 4. It puts one render job per certificate on the SQS queue and returns a job ID. The SPA polls the job status.
 5. The render worker loads the template version from S3, fills the escaped values and the QR image, renders the PNG and the page for the class PDF with JavaScript disabled and every non-`data:` request aborted, and writes the files to the files bucket.
-6. After three failed attempts a job moves to the dead-letter queue, which raises an alarm with a runbook.
+6. After three failed attempts a job moves to the dead-letter queue, which raises an alarm with a runbook. The task itself may still say `pending`, so progress reports it as failed 15 minutes after the job was queued. The queue drives at most five renders; the render function reserves two more for template previews.
 
 ## Deployment view
 

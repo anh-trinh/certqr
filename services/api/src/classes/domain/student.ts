@@ -14,6 +14,8 @@ export interface Student extends StudentRow {
   id: string;
   status: StudentStatus;
   confirmation?: Confirmation;
+  // Set when issuing moves the student to its certificate ID.
+  jobId?: string;
 }
 
 export type SeenProject = Pick<StudentRow, "scratchUrl" | "projectTitle">;

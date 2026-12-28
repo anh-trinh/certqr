@@ -1,8 +1,13 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { LambdaClient } from "@aws-sdk/client-lambda";
 import { S3Client } from "@aws-sdk/client-s3";
+import { SQSClient } from "@aws-sdk/client-sqs";
 import { dynamoClasses } from "./classes/adapters/dynamo-classes.ts";
+import { dynamoIssue } from "./classes/adapters/dynamo-issue.ts";
+import { sqsQueue } from "./classes/adapters/sqs-queue.ts";
+import { certificateId } from "./classes/domain/certificate-id.ts";
+import { issueRoutes } from "./classes/issue-routes.ts";
 import { classRoutes } from "./classes/routes.ts";
 import { httpHandler } from "./http/http-handler.ts";
 import { logger } from "./http/logger.ts";
@@ -30,6 +35,8 @@ const filesBucket = process.env["FILES_BUCKET"];
 if (!filesBucket) throw new Error("FILES_BUCKET is not set");
 const renderFunction = process.env["RENDER_FUNCTION"];
 if (!renderFunction) throw new Error("RENDER_FUNCTION is not set");
+const issueQueueUrl = process.env["ISSUE_QUEUE_URL"];
+if (!issueQueueUrl) throw new Error("ISSUE_QUEUE_URL is not set");
 const client = new DynamoDBClient({});
 const s3 = new S3Client({});
 const memberships = dynamoWorkspaces(client, table);
@@ -70,6 +77,16 @@ export const routes = {
     memberships,
     logger,
     newId: randomUUID,
+    now: () => new Date(),
+  }),
+  ...issueRoutes({
+    classes: dynamoClasses(client, table),
+    issues: dynamoIssue(client, table),
+    queue: sqsQueue(new SQSClient({}), issueQueueUrl),
+    memberships,
+    logger,
+    newId: randomUUID,
+    newCertificateId: () => certificateId(randomBytes(16)),
     now: () => new Date(),
   }),
 };

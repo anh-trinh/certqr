@@ -85,7 +85,8 @@ describe("addStudents", () => {
   );
 });
 
-const PENDING = "attribute_exists(PK) AND #status = :pending";
+const PENDING =
+  "attribute_exists(PK) AND #status = :pending AND attribute_not_exists(jobId)";
 const UNCHANGED = `${PENDING} AND scratchUrl = :url AND projectTitle = :title`;
 const SET_FIELDS =
   "SET givenName = :given, familyName = :family, scratchUrl = :url, projectTitle = :title";
@@ -264,7 +265,8 @@ describe("removeStudent", () => {
     expect(sent[0]?.input).toMatchObject({
       UpdateExpression:
         "SET #status = :removed REMOVE givenName, familyName, scratchUrl, projectTitle, confirmedBy, confirmedAt",
-      ConditionExpression: "attribute_exists(PK) AND #status = :pending",
+      ConditionExpression:
+        "attribute_exists(PK) AND #status = :pending AND attribute_not_exists(jobId)",
     });
   });
 
@@ -313,5 +315,38 @@ describe("find", () => {
       },
     });
     await expect(repository.find("w1", "c1")).resolves.toBeUndefined();
+  });
+});
+
+describe("a student that is being issued", () => {
+  test("cannot be edited, confirmed or removed", async () => {
+    const { repository, sent } = setup();
+
+    await repository.removeStudent("c1", "s1");
+
+    expect(sent[0]?.input).toMatchObject({
+      ConditionExpression: expect.stringContaining(
+        "attribute_not_exists(jobId)",
+      ) as string,
+    });
+  });
+
+  test("is listed with its job", async () => {
+    const { repository } = setup({
+      Items: [
+        {
+          SK: { S: "CERT#A" },
+          givenName: { S: "Mai" },
+          familyName: { S: "Tran" },
+          scratchUrl: { S: "u" },
+          status: { S: "pending" },
+          jobId: { S: "j1" },
+        },
+      ],
+    });
+
+    expect(await repository.listStudents("c1")).toMatchObject([
+      { id: "A", jobId: "j1" },
+    ]);
   });
 });

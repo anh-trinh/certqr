@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -409,5 +410,133 @@ describe("classes page", () => {
       screen.getByText("Choose the date for the certificates."),
     ).toBeTruthy();
     expect(posted(fetch)).toHaveLength(0);
+  });
+});
+
+const ISSUE = "POST /api/workspaces/ws-1/classes/c-1/issue";
+const JOB = "GET /api/workspaces/ws-1/issue-jobs/j-1";
+const CONFIRMED = {
+  id: "s-1",
+  givenName: "Mai",
+  familyName: "Tran",
+  scratchUrl: link(1),
+  projectTitle: "Cat Game",
+  confirmation: { by: "sub-kim", at: "2026-03-01T00:00:00.000Z" },
+};
+const job = (done: number, failed: number): Reply => [
+  200,
+  { jobId: "j-1", total: 2, pending: 2 - done - failed, done, failed },
+];
+
+function issueRoutes(students: unknown[], extra: Record<string, Reply> = {}) {
+  const routes: Record<string, Reply> = {
+    "GET /api/workspaces/ws-1": [
+      200,
+      { id: "ws-1", name: "Club", role: "issuer" },
+    ],
+    "GET /api/workspaces/ws-1/classes/c-1": [200, CLASS],
+    "GET /api/workspaces/ws-1/classes/c-1/students": [200, { items: students }],
+    ...extra,
+  };
+  return { routes, fetch: api(routes) };
+}
+
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+// The page loads on real timers; polling then runs on fake ones.
+async function issueWithConsent() {
+  await show(CLASS_PATH);
+  const consent = await screen.findByRole("checkbox", {
+    name: /Parents agreed/,
+  });
+  vi.useFakeTimers();
+  fireEvent.click(consent);
+  fireEvent.click(screen.getByRole("button", { name: "Issue certificates" }));
+  await wait(0);
+}
+
+describe("issuing certificates", () => {
+  afterEach(() => vi.useRealTimers());
+
+  test("is not offered while a row is unconfirmed", async () => {
+    issueRoutes([{ ...CONFIRMED, confirmation: undefined }]);
+    await show(CLASS_PATH);
+
+    await screen.findByText(/cannot be issued yet/);
+    expect(
+      screen.queryByRole("button", { name: "Issue certificates" }),
+    ).toBeNull();
+  });
+
+  test("needs the consent box ticked", async () => {
+    const { fetch } = issueRoutes([CONFIRMED]);
+    await show(CLASS_PATH);
+
+    const button = await screen.findByRole("button", {
+      name: "Issue certificates",
+    });
+    fireEvent.click(button);
+
+    expect(posted(fetch)).toHaveLength(0);
+  });
+
+  test("sends the consent and reports progress every 3 s until done", async () => {
+    const { routes, fetch } = issueRoutes([CONFIRMED], {
+      [ISSUE]: [202, { jobId: "j-1", total: 2 }],
+      [JOB]: job(0, 0),
+    });
+    const polls = () =>
+      fetch.mock.calls.filter(([url]) => url.includes("issue-jobs")).length;
+    await issueWithConsent();
+
+    expect(JSON.parse(String(posted(fetch)[0]?.[1]?.body))).toEqual({
+      consent: true,
+      consentVersion: "2026-12-27",
+    });
+    expect(screen.getByText("0 of 2 certificates ready.")).toBeTruthy();
+
+    routes[JOB] = job(1, 1);
+    await wait(3000);
+    expect(
+      screen.getByText("1 of 2 certificates ready. 1 failed."),
+    ).toBeTruthy();
+
+    const before = polls();
+    await wait(9000);
+    expect(polls()).toBe(before);
+  });
+
+  test("checks again after issuing a second time", async () => {
+    const { routes } = issueRoutes([CONFIRMED], {
+      [ISSUE]: [202, { jobId: "j-1", total: 2 }],
+      [JOB]: job(1, 1),
+    });
+    await issueWithConsent();
+
+    routes[JOB] = job(2, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Issue certificates" }));
+    await wait(0);
+
+    expect(screen.getByText("2 of 2 certificates ready.")).toBeTruthy();
+  });
+
+  test("keeps checking after a failed check", async () => {
+    const { routes } = issueRoutes([CONFIRMED], {
+      [ISSUE]: [202, { jobId: "j-1", total: 2 }],
+      [JOB]: [500],
+    });
+    await issueWithConsent();
+
+    expect(screen.getByText(/Trying again/)).toBeTruthy();
+    routes[JOB] = job(2, 0);
+    await wait(3000);
+    expect(screen.getByText("2 of 2 certificates ready.")).toBeTruthy();
+  });
+
+  test("says when issuing did not start", async () => {
+    issueRoutes([CONFIRMED], { [ISSUE]: [500] });
+    await issueWithConsent();
+
+    expect(screen.getByRole("alert")).toBeTruthy();
   });
 });
