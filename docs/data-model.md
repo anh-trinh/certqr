@@ -14,8 +14,8 @@ One DynamoDB table, `certqr-<environment>-main`, with keys `PK` and `SK` and one
 | Class              | `WS#<ws>`            | `CLASS#<class>`   |              |                             | class name, teacher name, issue date, template ID and version, status (`active`, `deleting`), issue job ID, consent text version, who consented and when               |
 | Certificate        | `CLASS#<class>`      | `CERT#<cert>`     |              |                             | given name, family name, Scratch link, project title, status (`pending`, `issued`, `revoked`, `removed`), consent text version, who consented and when, issuedAt, hash |
 | Certificate lookup | `CERT#<cert>`        | `META`            |              |                             | ws, class                                                                                                                                                              |
-| Issue job          | `JOB#<job>`          | `META`            |              |                             | ws, class, createdAt, queuedAt                                                                                                                                         |
-| Render task        | `JOB#<job>`          | `CERT#<cert>`     |              |                             | state (`pending`, `done`, `failed`), errorCode, finishedAt                                                                                                             |
+| Issue job          | `JOB#<job>`          | `META`            |              |                             | ws, class, createdAt, queuedAt, pdfQueuedAt, pdfCertificates, pdfReadyAt, pdfBytes                                                                                     |
+| Render task        | `JOB#<job>`          | `CERT#<cert>`     |              |                             | state (`pending`, `done`, `failed`), errorCode, finishedAt, bytes                                                                                                      |
 
 An invite is pending while it has `GSI1PK`: accepting or revoking it removes both index keys. DynamoDB deletes it some time after `expiresAt`, so reads check the time as well.
 
@@ -41,7 +41,7 @@ Every signed-in request first reads the membership item (`PK = WS#<ws>`, `SK = M
 | US-05 | List students               | `PK = CLASS#<class>`, `begins_with(SK, CERT#)`, `removed` left out                                             | table |
 | US-06 | Create class                | put `CLASS#<class>`                                                                                            | table |
 | US-06 | Issue certificates          | claim the job on `CLASS#<class>`, then one transaction per student: swap in `CERT#<cert>`, lookup, render task | table |
-| US-06 | Poll job                    | `PK = JOB#<job>`                                                                                               | table |
+| US-06 | Poll job                    | `PK = JOB#<job>`; once, claim the class PDF on `META`                                                          | table |
 | US-07 | Scan the QR code            | no database read; static files in S3                                                                           | none  |
 | US-08 | Check the signature         | no database read; the browser checks it                                                                        | none  |
 | US-09 | Revoke by certificate ID    | get `CERT#<cert>`, then update `CLASS#<class>`                                                                 | table |
@@ -61,11 +61,15 @@ No pattern needs a second index.
 | Certificate item            | given and family name, Scratch link, project title | child |
 | Class item                  | class name (may identify a child's group)          | child |
 | Class item                  | teacher name                                       | staff |
-| Files bucket                | PNG and class PDF with the printed name            | child |
+| Files bucket                | PNG, page PDF and class PDF with the printed name  | child |
 | Public bucket               | short display name ("Minh N."), Scratch embed      | child |
 | Membership and invite items | email                                              | staff |
 
 The signed certificate JSON in the public bucket holds only the short display name, never the full name. Queue messages, job items, logs and the audit ledger hold IDs and hashes only.
+
+## Retention of generated files
+
+The files bucket deletes `certs/` (the PNG and one-page PDF of each certificate) and `classes/` (the class PDF) 30 days after they are written; the old version goes about a day later. A teacher who needs a file after that has none to download. The `certificates` and job items stay.
 
 ## Erasure set for US-10
 
@@ -73,7 +77,7 @@ Deleting class `<class>` removes, within 24 hours:
 
 1. First, set the class item to `deleting`. Issuing for it is refused from then on.
 2. Every `CLASS#<class>` / `CERT#*` item: delete both names, Scratch link and project title; keep ID, hash and status `removed`.
-3. Every PNG and the class PDF in the files bucket.
+3. Every PNG, one-page PDF and the class PDF in the files bucket.
 4. In the public bucket, the certificate JSON and signature; the landing page is replaced with "Removed" and the status file set to `removed`.
 5. Noncurrent S3 versions, which a lifecycle rule expires after 1 day.
 6. Last, the class item `WS#<ws>` / `CLASS#<class>`. Until then a failed erasure is retried from it.

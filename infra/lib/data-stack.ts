@@ -85,8 +85,8 @@ export class DataStack extends Stack {
     // bucket is versioned, so a removal takes two steps: renders/ get a delete
     // marker after a day, then the old version goes a day after that. S3 runs
     // lifecycle once a day, so a render lives up to about three days (ADR
-    // 0012). Nothing under renders/ or previews/ is kept: whoever wants a file
-    // to last copies it to a key of its own, which the issuing card records.
+    // 0012). Nothing under renders/ or previews/ is kept, and issued
+    // files under certs/ and classes/ go after 30 days.
     new s3.Bucket(this, "FilesBucket", {
       bucketName: filesBucketNameFor(environment),
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -100,6 +100,9 @@ export class DataStack extends Stack {
         { prefix: "renders/", expiration: Duration.days(1) },
         // Exact previews of a template, shown to an editor for a few minutes.
         { prefix: "previews/", expiration: Duration.days(1) },
+        // Issued certificates and class PDFs (docs/data-model.md, Retention).
+        { prefix: "certs/", expiration: Duration.days(30) },
+        { prefix: "classes/", expiration: Duration.days(30) },
       ],
       removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
