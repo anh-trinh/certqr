@@ -11,6 +11,7 @@ const SETTINGS = {
   TEMPLATES_BUCKET: "certqr-test-templates",
   FILES_BUCKET: "certqr-test-files",
   RENDER_FUNCTION: "certqr-test-render",
+  ISSUE_QUEUE_URL: "https://sqs.example.test/certqr-test-issue",
 };
 
 test.each(Object.keys(SETTINGS))("does not start without %s", async (name) => {

@@ -50,6 +50,7 @@ function toStudent(item: Item): Student {
     // Students saved before titles were kept have none.
     projectTitle: item["projectTitle"]?.S ?? "",
     status,
+    ...(item["jobId"] && { jobId: text(item, "jobId") }),
     ...(item["confirmedBy"] && {
       confirmation: {
         by: text(item, "confirmedBy"),
@@ -59,8 +60,10 @@ function toStudent(item: Item): Student {
   };
 }
 
-// Only a pending student can change: an issued one is already printed.
-const IS_PENDING = "attribute_exists(PK) AND #status = :pending";
+// Only a pending student outside a job can change: the rest are printed or
+// about to be.
+const IS_PENDING =
+  "attribute_exists(PK) AND #status = :pending AND attribute_not_exists(jobId)";
 // Rows saved before titles were kept have none, which reads as "".
 const isUnchanged = (title: string) =>
   `${IS_PENDING} AND scratchUrl = :url AND ${title ? "projectTitle = :title" : "(attribute_not_exists(projectTitle) OR projectTitle = :title)"}`;

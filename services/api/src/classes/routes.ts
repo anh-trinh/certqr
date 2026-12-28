@@ -18,8 +18,7 @@ import {
   parseStudentEdit,
   type Student,
 } from "./domain/student.ts";
-
-const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+import { pathId } from "./path-id.ts";
 
 export interface ClassDependencies {
   classes: ClassRepository;
@@ -28,13 +27,6 @@ export interface ClassDependencies {
   logger: Logger;
   newId: () => string;
   now: () => Date;
-}
-
-// The caller chooses these, so they are checked before they reach a key.
-function pathId(event: ApiEvent, name: string): string {
-  const value = event.pathParameters?.[name] ?? "";
-  if (!ID.test(value)) throw new DomainError("not-found");
-  return value;
 }
 
 function classView({

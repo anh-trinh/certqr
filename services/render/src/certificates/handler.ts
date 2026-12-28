@@ -73,18 +73,22 @@ function parseRequest(event: unknown): RenderRequest {
   return { templateKey, values, format, prefix: prefix as Prefix };
 }
 
-export function createHandler(dependencies: HandlerDependencies) {
-  const { readTemplate, writeFile, launch, newId, fontsDir } = dependencies;
+// One browser for both entries, the direct request and the issue queue.
+export function createRenderer({
+  launch,
+  fontsDir,
+}: Pick<HandlerDependencies, "launch" | "fontsDir">) {
   // Kept while the container is warm: starting it is the slow part.
   let browser: Browser | undefined;
 
-  return async (event: unknown): Promise<RenderResult> => {
-    const { templateKey, values, format, prefix } = parseRequest(event);
-    const html = await readTemplate(templateKey);
+  return async (
+    html: string,
+    values: Record<string, string>,
+    format: Format,
+  ): Promise<Rendered> => {
     const current = browser?.connected ? browser : (browser = await launch());
-    let rendered: Rendered;
     try {
-      rendered = await render(html, values, format, {
+      return await render(html, values, format, {
         browser: current,
         fontsDir,
       });
@@ -95,7 +99,19 @@ export function createHandler(dependencies: HandlerDependencies) {
       await current.close().catch(() => undefined);
       throw error;
     }
-    const { bytes, blocked } = rendered;
+  };
+}
+
+export function createHandler(
+  dependencies: HandlerDependencies,
+  renderPage = createRenderer(dependencies),
+) {
+  const { readTemplate, writeFile, newId } = dependencies;
+
+  return async (event: unknown): Promise<RenderResult> => {
+    const { templateKey, values, format, prefix } = parseRequest(event);
+    const html = await readTemplate(templateKey);
+    const { bytes, blocked } = await renderPage(html, values, format);
     const key = `${prefix}/${newId()}.${format}`;
     await writeFile(key, bytes, CONTENT_TYPES[format]);
     return { key, bytes: bytes.length, blocked };

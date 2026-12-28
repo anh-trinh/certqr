@@ -19,7 +19,7 @@ import {
   tableNameFor,
   templatesBucketNameFor,
 } from "./data-stack.ts";
-import { renderFunctionName } from "./render-stack.ts";
+import { issueQueueName, renderFunctionName } from "./render-stack.ts";
 
 export interface ApiStackProps {
   environment: DeployEnvironment;
@@ -46,6 +46,7 @@ export class ApiStack extends Stack {
     const templatesBucket = templatesBucketNameFor(environment);
     const filesBucket = filesBucketNameFor(environment);
     const renderFunction = renderFunctionName(environment);
+    const issueQueue = issueQueueName(environment);
 
     const logGroup = new logs.LogGroup(this, "ApiLogs", {
       retention: logs.RetentionDays.ONE_MONTH,
@@ -63,12 +64,15 @@ export class ApiStack extends Stack {
         TEMPLATES_BUCKET: templatesBucket,
         FILES_BUCKET: filesBucket,
         RENDER_FUNCTION: renderFunction,
+        // Built from the name, so this stack does not depend on the queue's.
+        ISSUE_QUEUE_URL: `https://sqs.${config.region}.amazonaws.com/${config.account}/${issueQueue}`,
         APP_URL: props.webUrl,
         USER_INFO_URL: `https://${domainPrefix}.auth.${config.region}.amazoncognito.com/oauth2/userInfo`,
       },
     });
 
-    // Written out, not grantReadWriteData: no Scan, Delete or batch actions.
+    // Written out, not grantReadWriteData: no Scan or batch actions. Delete is
+    // for issuing, which moves each student to its certificate ID.
     const tableArn = this.formatArn({
       service: "dynamodb",
       resource: "table",
@@ -81,6 +85,7 @@ export class ApiStack extends Stack {
           "dynamodb:PutItem",
           "dynamodb:Query",
           "dynamodb:UpdateItem",
+          "dynamodb:DeleteItem",
         ],
         resources: [tableArn],
       }),
@@ -137,6 +142,13 @@ export class ApiStack extends Stack {
       }),
     );
 
+    handler.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["sqs:SendMessage"],
+        resources: [this.formatArn({ service: "sqs", resource: issueQueue })],
+      }),
+    );
+
     // Imported, so the authorizer is created in this stack: the API's own
     // stack cannot depend on the user pool.
     const httpApi = apigwv2.HttpApi.fromHttpApiAttributes(this, "Api", {
@@ -186,6 +198,9 @@ export class ApiStack extends Stack {
     addRoute("CreateClass", POST, classes);
     addRoute("ListClasses", GET, classes);
     addRoute("GetClass", GET, `${classes}/{classId}`);
+    addRoute("IssueClass", POST, `${classes}/{classId}/issue`);
+    const jobs = "/api/workspaces/{workspaceId}/issue-jobs";
+    addRoute("GetIssueJob", GET, `${jobs}/{jobId}`);
     addRoute("ListStudents", GET, students);
     addRoute("AddStudents", POST, students);
     addRoute("EditStudent", PATCH, `${students}/{studentId}`);
