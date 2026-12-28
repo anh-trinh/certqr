@@ -117,3 +117,43 @@ export async function saveTemplate(
   expect(made.status).toBe(201);
   return made.body;
 }
+
+// A class of fake students, every project confirmed, ready to issue.
+export async function confirmedClass(
+  owner: Call,
+  workspaceId: string,
+  pupils: readonly { givenName: string; familyName: string }[],
+  html = "<p data-fit>{{student_name}}</p>",
+) {
+  const template = await saveTemplate(owner, workspaceId, {
+    name: "Issue template",
+    html,
+  });
+  const classes = `/workspaces/${workspaceId}/classes`;
+  const made = await owner<{ id: string }>("POST", classes, {
+    name: "Issue",
+    teacherName: "Terry Teacher",
+    issueDate: "2026-12-01",
+    templateId: template.id,
+    templateVersion: template.version,
+  });
+  expect(made.status).toBe(201);
+  const students = `${classes}/${made.body.id}/students`;
+  const rows = pupils.map((pupil, index) => ({
+    ...pupil,
+    scratchUrl: `https://scratch.mit.edu/projects/90020${String(index)}`,
+    projectTitle: "Maze",
+  }));
+  expect((await owner("POST", students, { rows })).status).toBe(201);
+  const listed = await owner<{
+    items: { id: string; scratchUrl: string; projectTitle: string }[];
+  }>("GET", students);
+  for (const { id, scratchUrl, projectTitle } of listed.body.items) {
+    const saved = await owner("PUT", `${students}/${id}/confirmation`, {
+      scratchUrl,
+      projectTitle,
+    });
+    expect(saved.status).toBe(204);
+  }
+  return { id: made.body.id, issue: `${classes}/${made.body.id}/issue` };
+}

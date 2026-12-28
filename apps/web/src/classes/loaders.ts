@@ -11,6 +11,7 @@ export interface ListedStudent {
   scratchUrl: string;
   projectTitle: string;
   confirmation?: { by: string; at: string };
+  jobId?: string;
 }
 
 export const readStudents = (data: unknown): ListedStudent[] | null =>
