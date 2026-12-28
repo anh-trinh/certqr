@@ -38,6 +38,14 @@ const dependencies = {
     if (!Body) throw new Error(`template ${key} is empty`);
     return Body.transformToString();
   },
+  // Only certs/*.pdf: the role can read nothing else in the files bucket.
+  readFile: async (key: string) => {
+    const { Body } = await s3.send(
+      new GetObjectCommand({ Bucket: files, Key: key }),
+    );
+    if (!Body) throw new Error(`file ${key} is empty`);
+    return Body.transformToByteArray();
+  },
   writeFile: async (key: string, bytes: Uint8Array, contentType: string) => {
     await s3.send(
       new PutObjectCommand({

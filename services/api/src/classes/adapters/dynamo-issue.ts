@@ -46,7 +46,7 @@ export function dynamoIssue(
           TableName: table,
           Key: key(`JOB#${id}`, "META"),
           UpdateExpression:
-            "SET ws = if_not_exists(ws, :ws), classId = if_not_exists(classId, :class), createdAt = if_not_exists(createdAt, :at), queuedAt = :at",
+            "SET ws = if_not_exists(ws, :ws), classId = if_not_exists(classId, :class), createdAt = if_not_exists(createdAt, :at), queuedAt = :at REMOVE pdfQueuedAt, pdfReadyAt, pdfBytes, pdfCertificates",
           ExpressionAttributeValues: {
             ":ws": { S: workspaceId },
             ":class": { S: classId },
@@ -127,11 +127,49 @@ export function dynamoIssue(
           Key: key(`JOB#${jobId}`, "META"),
         }),
       );
-      return (
-        Item && {
-          workspaceId: text(Item, "ws"),
-          queuedAt: text(Item, "queuedAt"),
+      if (!Item) return undefined;
+      const pdfQueuedAt = Item["pdfQueuedAt"]?.S;
+      const pdfReadyAt = Item["pdfReadyAt"]?.S;
+      const pdfBytes = Item["pdfBytes"]?.N;
+      return {
+        workspaceId: text(Item, "ws"),
+        classId: text(Item, "classId"),
+        queuedAt: text(Item, "queuedAt"),
+        ...(pdfQueuedAt && { pdfQueuedAt }),
+        ...(pdfReadyAt && { pdfReadyAt }),
+        ...(pdfBytes && { pdfBytes: Number(pdfBytes) }),
+      };
+    },
+    async claimPdf(jobId, certificateIds, at) {
+      try {
+        await client.send(
+          new UpdateItemCommand({
+            TableName: table,
+            Key: key(`JOB#${jobId}`, "META"),
+            UpdateExpression: "SET pdfQueuedAt = :at, pdfCertificates = :ids",
+            ConditionExpression:
+              "attribute_exists(PK) AND attribute_not_exists(pdfQueuedAt)",
+            ExpressionAttributeValues: {
+              ":at": { S: at },
+              ":ids": { L: certificateIds.map((id) => ({ S: id })) },
+            },
+          }),
+        );
+        return true;
+      } catch (error) {
+        if ((error as Error).name === "ConditionalCheckFailedException") {
+          return false;
         }
+        throw error;
+      }
+    },
+    async releasePdf(jobId) {
+      await client.send(
+        new UpdateItemCommand({
+          TableName: table,
+          Key: key(`JOB#${jobId}`, "META"),
+          UpdateExpression: "REMOVE pdfQueuedAt, pdfCertificates",
+        }),
       );
     },
     async tasks(jobId) {
@@ -147,7 +185,12 @@ export function dynamoIssue(
       return items.map((item) => {
         const state = STATES.find((known) => known === text(item, "state"));
         if (!state) throw new Error("task has an unknown state");
-        return { certificateId: text(item, "SK").slice("CERT#".length), state };
+        const bytes = item["bytes"]?.N;
+        return {
+          certificateId: text(item, "SK").slice("CERT#".length),
+          state,
+          ...(bytes && { bytes: Number(bytes) }),
+        };
       });
     },
   };

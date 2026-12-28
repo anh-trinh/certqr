@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { PDFDocument } from "pdf-lib";
 import { expect, test } from "vitest";
 import {
   createIssueWorker,
@@ -24,12 +25,21 @@ const work: Work = {
   orgName: "Sample Coding Club",
 };
 
-function setup(overrides: { html?: string; fail?: string } = {}) {
+function setup(
+  overrides: {
+    html?: string;
+    fail?: string;
+    classPdf?: string[];
+    files?: Record<string, Uint8Array>;
+  } = {},
+) {
   const calls: unknown[][] = [];
   const records: CertificateRecords = {
     load: async (_jobId, id) => (id === BEN ? undefined : work),
     issued: async (...args) => void calls.push(["issued", ...args]),
     failed: async (...args) => void calls.push(["failed", ...args]),
+    classPdf: async () => overrides.classPdf,
+    classPdfStored: async (...args) => void calls.push(["pdf", ...args]),
   };
   const worker = createIssueWorker({
     records,
@@ -42,6 +52,11 @@ function setup(overrides: { html?: string; fail?: string } = {}) {
       return { bytes: new Uint8Array([1]), blocked: 0 };
     },
     writeFile: async (...args) => void calls.push(["write", ...args]),
+    readFile: async (key) => {
+      const bytes = overrides.files?.[key];
+      if (!bytes) throw new Error("no such file");
+      return bytes;
+    },
     now: () => NOW,
   });
   return { worker, calls };
@@ -76,7 +91,9 @@ test("renders a pending certificate, stores it and marks it issued", async () =>
       }),
     ],
     ["write", `certs/${ADA}.png`, new Uint8Array([1]), "image/png"],
-    ["issued", "job-1", "class-1", ADA, NOW.toISOString()],
+    ["render", HTML, expect.objectContaining({ cert_id: ADA })],
+    ["write", `certs/${ADA}.pdf`, new Uint8Array([1]), "application/pdf"],
+    ["issued", "job-1", "class-1", ADA, NOW.toISOString(), 1],
   ]);
 });
 
@@ -140,5 +157,51 @@ test.each([
   const result = await worker({ Records: [record("m-1", body)] });
 
   expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: "m-1" }] });
+  expect(calls).toEqual([]);
+});
+
+// Page widths tell the sources apart; the second page stands for overflow.
+async function pdfOf(...widths: number[]): Promise<Uint8Array> {
+  const document = await PDFDocument.create();
+  for (const width of widths) document.addPage([width, 500]);
+  return document.save();
+}
+const classPdf = record("m-1", { jobId: "job-1", classPdf: true });
+
+test("joins the first page of each certificate, in the order listed", async () => {
+  const { worker, calls } = setup({
+    classPdf: [BEN, ADA],
+    files: {
+      [`certs/${ADA}.pdf`]: await pdfOf(101),
+      [`certs/${BEN}.pdf`]: await pdfOf(102, 999),
+    },
+  });
+
+  expect(await worker({ Records: [classPdf] })).toEqual({
+    batchItemFailures: [],
+  });
+
+  const [, key, bytes, type] = calls[0] as [string, string, Uint8Array, string];
+  expect([key, type]).toEqual(["classes/job-1/class.pdf", "application/pdf"]);
+  const pages = (await PDFDocument.load(bytes)).getPages();
+  expect(pages.map((page) => page.getWidth())).toEqual([102, 101]);
+  expect(calls[1]).toEqual(["pdf", "job-1", NOW.toISOString(), bytes.length]);
+});
+
+test("does nothing for a class PDF that is not wanted", async () => {
+  const { worker, calls } = setup();
+
+  expect(await worker({ Records: [classPdf] })).toEqual({
+    batchItemFailures: [],
+  });
+  expect(calls).toEqual([]);
+});
+
+test("reports a class PDF it could not build, without failing a task", async () => {
+  const { worker, calls } = setup({ classPdf: [ADA] });
+
+  expect(await worker({ Records: [classPdf] })).toEqual({
+    batchItemFailures: [{ itemIdentifier: "m-1" }],
+  });
   expect(calls).toEqual([]);
 });

@@ -581,7 +581,8 @@ paths:
       summary: Certificate counts of an issue job (issuer or owner)
       description: >-
         A task still pending 15 minutes after the job was last issued counts as
-        failed. Issuing the class again queues it again.
+        failed. Issuing the class again queues it again. Once every task is
+        done, the first read queues the class PDF.
       responses:
         "200":
           description: Counts by status
@@ -589,13 +590,48 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [jobId, total, pending, done, failed]
+                required: [jobId, total, pending, done, failed, pdf]
                 properties:
                   jobId: { type: string }
                   total: { type: integer }
                   pending: { type: integer }
                   done: { type: integer }
+                  pdf: { type: string, enum: [none, waiting, ready, failed] }
                   failed: { type: integer }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/issue-jobs/{jobId}/downloads:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - { name: jobId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Download links of an issue job (issuer or owner)
+      description: >-
+        Links expire after 5 minutes. pdf is null until the class PDF is ready.
+      responses:
+        "200":
+          description: Links to the class PDF and each PNG
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [expiresAt, pdf, images]
+                properties:
+                  expiresAt: { type: string, format: date-time }
+                  pdf:
+                    type: [object, "null"]
+                    properties:
+                      url: { type: string }
+                      fileName: { type: string }
+                      bytes: { type: integer }
+                  images:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        url: { type: string }
+                        fileName: { type: string }
+                        bytes: { type: integer }
         default: { $ref: "#/components/responses/Error" }
 
   /workspaces/{workspaceId}/classes/{classId}/certificates:

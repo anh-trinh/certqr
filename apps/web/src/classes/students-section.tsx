@@ -111,9 +111,19 @@ function IssueSlot({
   students: ListedStudent[] | null;
   onIssued: () => void;
 }) {
-  if (students && !canIssue(students)) return null;
+  const jobId = students?.find((student) => student.jobId)?.jobId;
+  const canStart = !students || canIssue(students);
+  if (!canStart && !jobId) return null;
   const classPath = path.replace(/\/students$/, "");
-  return <IssueSection api={api} path={classPath} onIssued={onIssued} />;
+  return (
+    <IssueSection
+      api={api}
+      path={classPath}
+      onIssued={onIssued}
+      jobId={jobId}
+      canStart={canStart}
+    />
+  );
 }
 
 // Rendered only for people who may see names: the API refuses everyone else.

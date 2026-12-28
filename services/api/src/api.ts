@@ -5,6 +5,7 @@ import { S3Client } from "@aws-sdk/client-s3";
 import { SQSClient } from "@aws-sdk/client-sqs";
 import { dynamoClasses } from "./classes/adapters/dynamo-classes.ts";
 import { dynamoIssue } from "./classes/adapters/dynamo-issue.ts";
+import { s3Downloads } from "./classes/adapters/s3-downloads.ts";
 import { sqsQueue } from "./classes/adapters/sqs-queue.ts";
 import { certificateId } from "./classes/domain/certificate-id.ts";
 import { issueRoutes } from "./classes/issue-routes.ts";
@@ -83,6 +84,7 @@ export const routes = {
     classes: dynamoClasses(client, table),
     issues: dynamoIssue(client, table),
     queue: sqsQueue(new SQSClient({}), issueQueueUrl),
+    link: s3Downloads(s3, filesBucket),
     memberships,
     logger,
     newId: randomUUID,

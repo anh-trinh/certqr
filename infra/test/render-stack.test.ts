@@ -134,6 +134,7 @@ describe.each(DEPLOY_ENVIRONMENTS)(
 
       expect(statements.map((s) => s.Action)).toEqual([
         "s3:GetObject",
+        "s3:GetObject",
         "s3:PutObject",
         "dynamodb:GetItem",
         "dynamodb:UpdateItem",
@@ -146,14 +147,17 @@ describe.each(DEPLOY_ENVIRONMENTS)(
           "sqs:GetQueueAttributes",
         ],
       ]);
-      const [read, write, get, update] = statements.map((s) =>
+      const [read, pages, write, get, update] = statements.map((s) =>
         JSON.stringify(s),
       );
+      // Only the one-page PDFs it joins: no PNG, no preview.
+      expect(pages).toContain("-files-778355769242/certs/*.pdf");
       expect(read).toContain("-templates-778355769242/library/*");
       expect(read).toContain("-templates-778355769242/workspace/*");
       expect(write).toContain("-files-778355769242/renders/*");
       expect(write).toContain("-files-778355769242/previews/*");
       expect(write).toContain("-files-778355769242/certs/*");
+      expect(write).toContain("-files-778355769242/classes/*");
       expect(write).not.toContain("-files-778355769242/*");
       expect(get).toContain(`table/certqr-${environment}-main`);
       expect(get).toContain(
@@ -172,6 +176,7 @@ describe.each(DEPLOY_ENVIRONMENTS)(
       expect(s3).toContain("-files-778355769242/renders/*");
       expect(s3).toContain("-files-778355769242/previews/*");
       expect(s3).toContain("-files-778355769242/certs/*");
+      expect(s3).toContain("-files-778355769242/classes/*");
       expect(s3).not.toContain("-files-778355769242/*");
     });
 

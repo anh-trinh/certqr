@@ -540,3 +540,108 @@ describe("issuing certificates", () => {
     expect(screen.getByRole("alert")).toBeTruthy();
   });
 });
+
+describe("downloading certificates", () => {
+  afterEach(() => vi.useRealTimers());
+
+  const FILES = "GET /api/workspaces/ws-1/issue-jobs/j-1/downloads";
+  const ISSUED = { ...CONFIRMED, jobId: "j-1" };
+  const status = (pdf: string): Reply => [
+    200,
+    { jobId: "j-1", total: 1, pending: 0, done: 1, failed: 0, pdf },
+  ];
+  const files: Reply = [
+    200,
+    {
+      expiresAt: "2026-12-27T01:05:00.000Z",
+      pdf: {
+        url: "https://signed.test/class.pdf",
+        fileName: "class-certificates.pdf",
+        bytes: 1_572_864,
+      },
+      images: [
+        {
+          url: "https://signed.test/a.png",
+          fileName: "Mai-T.png",
+          bytes: 204_800,
+        },
+      ],
+    },
+  ];
+
+  test("lists each file of an issued class with its size and expiry", async () => {
+    issueRoutes([ISSUED], { [JOB]: status("ready"), [FILES]: files });
+    await show(CLASS_PATH);
+
+    const pdf = await screen.findByRole("link", {
+      name: "class-certificates.pdf",
+    });
+    expect(pdf.getAttribute("href")).toBe("https://signed.test/class.pdf");
+    const list = pdf.closest("ul")!;
+    expect(within(list).getByText(/1\.5 MB/)).toBeTruthy();
+    expect(within(list).getByText(/200 KB/)).toBeTruthy();
+    const time = new Date("2026-12-27T01:05:00.000Z").toLocaleTimeString(
+      "en-AU",
+      { hour: "numeric", minute: "2-digit" },
+    );
+    expect(
+      screen.getByText(`These links stop working at ${time}.`, {
+        exact: false,
+      }),
+    ).toBeTruthy();
+  });
+
+  test("asks for new links on request", async () => {
+    const { fetch } = issueRoutes([ISSUED], {
+      [JOB]: status("ready"),
+      [FILES]: files,
+    });
+    const asked = () =>
+      fetch.mock.calls.filter(([url]) => url.endsWith("/downloads")).length;
+    await show(CLASS_PATH);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Get new links" }),
+    );
+
+    await vi.waitFor(() => expect(asked()).toBe(2));
+  });
+
+  test("keeps checking until the class PDF is made", async () => {
+    const { routes } = issueRoutes([CONFIRMED], {
+      [ISSUE]: [202, { jobId: "j-1", total: 1 }],
+      [JOB]: status("waiting"),
+      [FILES]: files,
+    });
+    await issueWithConsent();
+    expect(screen.getByText("Preparing the class PDF…")).toBeTruthy();
+
+    routes[JOB] = status("ready");
+    await wait(3000);
+
+    expect(screen.queryByText("Preparing the class PDF…")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "class-certificates.pdf" }),
+    ).toBeTruthy();
+  });
+
+  test("says when the class PDF could not be made", async () => {
+    issueRoutes([ISSUED], { [JOB]: status("failed"), [FILES]: files });
+    await show(CLASS_PATH);
+
+    expect(await screen.findByText(/class PDF could not be made/)).toBeTruthy();
+  });
+
+  test("stays on screen when a new row is not yet confirmed", async () => {
+    issueRoutes(
+      [ISSUED, { ...CONFIRMED, id: "s-2", confirmation: undefined }],
+      { [JOB]: status("ready"), [FILES]: files },
+    );
+    await show(CLASS_PATH);
+
+    expect(await screen.findByRole("link", { name: "Mai-T.png" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Issue certificates" }),
+    ).toBeNull();
+  });
+});

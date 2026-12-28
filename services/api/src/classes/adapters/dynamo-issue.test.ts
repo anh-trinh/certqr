@@ -61,7 +61,7 @@ describe("startJob", () => {
     expect(sent[1]?.input).toMatchObject({
       Key: { PK: { S: "JOB#first" }, SK: { S: "META" } },
       UpdateExpression:
-        "SET ws = if_not_exists(ws, :ws), classId = if_not_exists(classId, :class), createdAt = if_not_exists(createdAt, :at), queuedAt = :at",
+        "SET ws = if_not_exists(ws, :ws), classId = if_not_exists(classId, :class), createdAt = if_not_exists(createdAt, :at), queuedAt = :at REMOVE pdfQueuedAt, pdfReadyAt, pdfBytes, pdfCertificates",
       ExpressionAttributeValues: {
         ":ws": { S: "w1" },
         ":class": { S: "c1" },
@@ -174,11 +174,16 @@ describe("tasks", () => {
 describe("job", () => {
   test("reads the workspace and queue time of a job", async () => {
     const { issues, sent } = setup({
-      Item: { ws: { S: "w1" }, queuedAt: { S: "t1" } },
+      Item: {
+        ws: { S: "w1" },
+        classId: { S: "c1" },
+        queuedAt: { S: "t1" },
+      },
     });
 
     expect(await issues.job("j1")).toEqual({
       workspaceId: "w1",
+      classId: "c1",
       queuedAt: "t1",
     });
     expect(sent[0]?.input).toMatchObject({
@@ -191,4 +196,51 @@ describe("job", () => {
 
     expect(await issues.job("j1")).toBeUndefined();
   });
+});
+
+describe("claiming the class PDF", () => {
+  test("writes the order once", async () => {
+    const { issues, sent } = setup();
+
+    expect(await issues.claimPdf("j1", ["B", "A"], "t1")).toBe(true);
+    expect(sent[0]?.input).toMatchObject({
+      Key: { PK: { S: "JOB#j1" }, SK: { S: "META" } },
+      ConditionExpression:
+        "attribute_exists(PK) AND attribute_not_exists(pdfQueuedAt)",
+      ExpressionAttributeValues: {
+        ":at": { S: "t1" },
+        ":ids": { L: [{ S: "B" }, { S: "A" }] },
+      },
+    });
+  });
+
+  test("says no when another request holds it", async () => {
+    const error = new Error("held");
+    error.name = "ConditionalCheckFailedException";
+    const { issues } = setup(error);
+
+    expect(await issues.claimPdf("j1", ["A"], "t1")).toBe(false);
+  });
+
+  test("can be released", async () => {
+    const { issues, sent } = setup();
+
+    await issues.releasePdf("j1");
+
+    expect(sent[0]?.input).toMatchObject({
+      UpdateExpression: "REMOVE pdfQueuedAt, pdfCertificates",
+    });
+  });
+});
+
+test("reads the size of a finished task", async () => {
+  const { issues } = setup({
+    Items: [
+      { SK: { S: "CERT#a" }, state: { S: "done" }, bytes: { N: "2048" } },
+    ],
+  });
+
+  expect(await issues.tasks("j1")).toEqual([
+    { certificateId: "a", state: "done", bytes: 2048 },
+  ]);
 });

@@ -40,6 +40,8 @@ export interface IssueJob {
 export interface JobTask {
   certificateId: string;
   state: "pending" | "done" | "failed";
+  // Size of the PNG, once done.
+  bytes?: number;
 }
 
 export interface IssueRepository {
@@ -53,12 +55,27 @@ export interface IssueRepository {
   // nothing if the student changed or moved since it was read.
   assign(job: IssueJob, student: Student, certificateId: string): Promise<void>;
   tasks(jobId: string): Promise<JobTask[]>;
-  // queuedAt is when the job was last issued.
-  job(
+  job(jobId: string): Promise<JobRecord | undefined>;
+  // Records the pages of the class PDF, in order. False if already claimed.
+  claimPdf(
     jobId: string,
-  ): Promise<{ workspaceId: string; queuedAt: string } | undefined>;
+    certificateIds: string[],
+    at: string,
+  ): Promise<boolean>;
+  releasePdf(jobId: string): Promise<void>;
 }
 
-export type IssueQueue = (
-  messages: { jobId: string; certificateId: string }[],
-) => Promise<void>;
+export interface JobRecord {
+  workspaceId: string;
+  classId: string;
+  // When the job was last issued.
+  queuedAt: string;
+  pdfQueuedAt?: string;
+  pdfReadyAt?: string;
+  pdfBytes?: number;
+}
+
+export type IssueQueue = (messages: IssueMessage[]) => Promise<void>;
+
+export type IssueMessage =
+  { jobId: string; certificateId: string } | { jobId: string; classPdf: true };
